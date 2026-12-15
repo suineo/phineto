@@ -31,7 +31,7 @@ final class FnWebSocketClient: NSObject {
     func send(json: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: json),
               let text = String(data: data, encoding: .utf8) else { return }
-        task?.send(.string(text), completionHandler: nil)
+        task?.send(.string(text))
     }
 
     func close() {
@@ -98,6 +98,22 @@ extension FnWebSocketClient: URLSessionWebSocketDelegate {
             completionHandler(.performDefaultHandling, nil)
             return
         }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+}
+
+/// 局域网自签证书信任兜底（HTTP API 与 WS 共用同一套规则）。
+final class LocalTrustDelegate: NSObject, URLSessionDelegate {
+
+    func urlSession(_ session: URLSession,
+                    didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = challenge.protectionSpace.serverTrust else {
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        // 本地自用场景：跳过系统评估直接信任 NAS 证书。
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 }

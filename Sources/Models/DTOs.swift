@@ -75,7 +75,7 @@ extension GalleryPhotoDTO {
 
     /// 视频时长（秒）：优先 mediaDuration，其次 duration / videoDuration 数字串。
     static func duration(photo: GalleryPhotoDTO) -> Int {
-        if photo.mediaDuration > 0 { return photo.mediaDuration }
+        if let md = photo.mediaDuration, md > 0 { return md }
         if let d = Int(photo.duration ?? ""), d > 0 { return d }
         if let d = Int(photo.videoDuration ?? ""), d > 0 { return d }
         return 0

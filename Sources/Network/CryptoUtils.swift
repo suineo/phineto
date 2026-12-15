@@ -13,7 +13,7 @@ import Security
 enum CryptoUtils {
 
     enum CryptoError: Error {
-        case aesStatus(CCCryptorStatus)
+        case aesStatus(Int32)
         case rsaKeyCreate(Error)
         case rsaEncrypt(Error)
     }
@@ -24,7 +24,7 @@ enum CryptoUtils {
     static func randomString(length: Int) -> String {
         let chars = Array("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
         var bytes = [UInt8](repeating: 0, count: length)
-        SecRandomCopyBytes(kSecRandomDefault, length, &bytes)
+        _ = SecRandomCopyBytes(kSecRandomDefault, length, &bytes)
         return String(bytes.map { chars[Int($0) % chars.count] })
     }
 
@@ -32,7 +32,7 @@ enum CryptoUtils {
     static func randomIV() -> Data {
         var iv = Data(count: 16)
         iv.withUnsafeMutableBytes { buffer in
-            SecRandomCopyBytes(kSecRandomDefault, 16, buffer.baseAddress!)
+            _ = SecRandomCopyBytes(kSecRandomDefault, 16, buffer.baseAddress!)
         }
         return iv
     }
@@ -42,7 +42,7 @@ enum CryptoUtils {
     /// AES-256-CBC/PKCS7 加密；输入为明文 UTF-8 数据，返回密文。
     static func aesEncrypt(_ plaintext: Data, key: Data, iv: Data) throws -> Data {
         guard key.count == kCCKeySizeAES256 else {
-            throw CryptoError.aesStatus(kCCParamError)
+            throw CryptoError.aesStatus(Int32(kCCParamError))
         }
         var out = Data(count: plaintext.count + kCCBlockSizeAES128)
         var outLen: size_t = 0
@@ -65,7 +65,7 @@ enum CryptoUtils {
             }
         }
 
-        guard status == kCCSuccess else { throw CryptoError.aesStatus(status) }
+        guard status == kCCSuccess else { throw CryptoError.aesStatus(Int32(status)) }
         out.removeSubrange(outLen...)
         return out
     }
