@@ -150,9 +150,10 @@ final class TimelineViewController: UIViewController {
         guard shouldShow != chromeVisible else { return }
         chromeVisible = shouldShow
 
+        let target: NSLayoutConstraint = shouldShow ? gridTopToYearBar : gridTopToTop
         gridTopToYearBar.isActive = false
         gridTopToTop.isActive = false
-        (shouldShow ? gridTopToYearBar : gridTopToTop).isActive = true
+        target.isActive = true
 
         if shouldShow {
             yearBar.isHidden = false
