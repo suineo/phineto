@@ -31,7 +31,9 @@ final class FnWebSocketClient: NSObject {
     func send(json: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: json),
               let text = String(data: data, encoding: .utf8) else { return }
-        task?.send(.string(text))
+        // SDK 18.5 下 send 同时存在 completionHandler 与 async throws 两个重载；
+        // 显式传空闭包，走回调版本，避免解析到 async 版本。
+        task?.send(.string(text), completionHandler: { _ in })
     }
 
     func close() {
