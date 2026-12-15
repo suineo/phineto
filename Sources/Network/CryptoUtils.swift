@@ -44,13 +44,14 @@ enum CryptoUtils {
         guard key.count == kCCKeySizeAES256 else {
             throw CryptoError.aesStatus(Int32(kCCParamError))
         }
-        var out = Data(count: plaintext.count + kCCBlockSizeAES128)
+        // 用 [UInt8] 局部数组做缓冲，避免 Data 在 withUnsafeMutableBytes 闭包内外的排他访问冲突。
+        var outBytes = [UInt8](repeating: 0, count: plaintext.count + kCCBlockSizeAES128)
         var outLen: size_t = 0
 
         let status = plaintext.withUnsafeBytes { plainPtr in
             key.withUnsafeBytes { keyPtr in
                 iv.withUnsafeBytes { ivPtr in
-                    out.withUnsafeMutableBytes { outPtr in
+                    outBytes.withUnsafeMutableBytes { outPtr in
                         CCCrypt(
                             CCOperation(kCCEncrypt),
                             CCAlgorithm(kCCAlgorithmAES),
@@ -58,7 +59,7 @@ enum CryptoUtils {
                             keyPtr.baseAddress, kCCKeySizeAES256,
                             ivPtr.baseAddress,
                             plainPtr.baseAddress, plaintext.count,
-                            outPtr.baseAddress, out.count,
+                            outPtr.baseAddress, outBytes.count,
                             &outLen)
                     }
                 }
@@ -66,8 +67,7 @@ enum CryptoUtils {
         }
 
         guard status == kCCSuccess else { throw CryptoError.aesStatus(Int32(status)) }
-        out.removeSubrange(outLen...)
-        return out
+        return Data(outBytes[0..<outLen])
     }
 
     // MARK: - RSA
