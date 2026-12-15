@@ -34,7 +34,7 @@ final class CategoryGridViewController: UIViewController {
         view.addSubview(titleLabel)
 
         collectionView = UICollectionView(frame: .zero,
-                                           collectionViewLayout: TimelineLayout.makeGridLayout())
+                                           collectionViewLayout: TimelineLayout.makeCategoryLayout())
         collectionView.backgroundColor = .clear
         collectionView.register(CategoryCell.self, forCellWithReuseIdentifier: CategoryCell.reuseID)
         collectionView.dataSource = self

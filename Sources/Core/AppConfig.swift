@@ -21,6 +21,17 @@ enum AppConfig {
         case xxs, xs, s, m, o
     }
 
+    // MARK: - 媒体解码
+
+    /// 解码像素上限（ImageIO 降采样目标）。
+    /// tvOS 逻辑坐标 1920×1080，面板是 4K：瓦片按 2 倍像素解，详情按 4K 给足。
+    enum Media {
+        /// 瓦片：410pt 宽按 2 倍像素解，4K 面板上不发虚，又不把 1707px 原图整张解进内存。
+        static let tileMaxPixel: CGFloat = 820
+        /// 详情大图：4K 长边上限（3840）。o 档原图普遍 4000px 上下，裁到 4K 足够。
+        static let detailMaxPixel: CGFloat = 3840
+    }
+
     // MARK: - 时间流网格（HIG 四列）
 
     enum Grid {

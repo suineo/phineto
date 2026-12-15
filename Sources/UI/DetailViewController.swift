@@ -85,10 +85,21 @@ final class DetailViewController: UIViewController {
     }
 
     private func loadImage() {
-        let url = item.mediaURL ?? item.thumbnailURL
-        guard let url else { return }
-        MediaLoader.shared.load(url: url) { [weak self] image in
-            self?.imageView.image = image
+        // 两段式：先上缩略图让大图立刻有内容（进大图不再干等），
+        // 再取 o 档原图按 4K 降采样替换（需求 R5.1：详情必须原图档）。
+        if let thumb = item.thumbnailURL {
+            MediaLoader.shared.load(url: thumb,
+                                    maxPixelSize: AppConfig.Media.tileMaxPixel) { [weak self] image in
+                guard let self, self.imageView.image == nil, let image else { return }
+                self.imageView.image = image
+            }
+        }
+
+        guard let original = item.mediaURL else { return }
+        MediaLoader.shared.load(url: original,
+                                maxPixelSize: AppConfig.Media.detailMaxPixel) { [weak self] image in
+            guard let self, let image else { return }
+            self.imageView.image = image
         }
     }
 

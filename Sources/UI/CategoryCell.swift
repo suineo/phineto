@@ -66,9 +66,15 @@ final class CategoryCell: UICollectionViewCell {
         subtitleLabel.text = item.subtitle
 
         if let url = item.coverURL {
-            MediaLoader.shared.load(url: url) { [weak self] image in
-                guard let self, self.currentURL == url else { return }
-                self.imageView.image = image
+            let maxPixel = AppConfig.Media.tileMaxPixel
+            if let hit = MediaLoader.shared.cachedImage(for: url, maxPixelSize: maxPixel) {
+                imageView.image = hit
+            } else {
+                imageView.image = nil
+                MediaLoader.shared.load(url: url, maxPixelSize: maxPixel) { [weak self] image in
+                    guard let self, self.currentURL == url else { return }
+                    self.imageView.image = image
+                }
             }
         } else {
             imageView.image = nil

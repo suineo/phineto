@@ -18,6 +18,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// 内存压力：清掉位图缓存，磁盘/网络可重建（需求文档 §4.5.6）。
+    func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
+        MediaLoader.shared.handleMemoryWarning()
+    }
+
     // MARK: - 路由
 
     private func routeToRoot() {

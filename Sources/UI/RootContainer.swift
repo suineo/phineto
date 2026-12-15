@@ -18,6 +18,8 @@ final class RootContainer: UIViewController {
 
     private var sidebarLeading: NSLayoutConstraint!
     private var sidebarOpen = false
+    /// 内容左边缘的焦点导引：从最左列继续向左滑，焦点落到侧栏并自动展开。
+    private let sidebarFocusGuide = UIFocusGuide()
 
     init(repository: LibraryRepository) {
         self.repository = repository
@@ -60,29 +62,67 @@ final class RootContainer: UIViewController {
         ])
 
         showGallery()
+        setupSidebarFocusGuide()
+    }
+
+    /// 侧栏贴最左侧，靠焦点向左进入展开（对齐 Apple TV app 的原生范式）。
+    private func setupSidebarFocusGuide() {
+        view.addLayoutGuide(sidebarFocusGuide)
+        NSLayoutConstraint.activate([
+            sidebarFocusGuide.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            sidebarFocusGuide.widthAnchor.constraint(equalToConstant: 1),
+            sidebarFocusGuide.topAnchor.constraint(equalTo: view.topAnchor),
+            sidebarFocusGuide.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        if let row = sidebar.firstRow {
+            sidebarFocusGuide.preferredFocusEnvironments = [row]
+        }
     }
 
     // MARK: - 侧栏开合
 
-    private func openSidebar() {
-        sidebarOpen = true
-        sidebar.highlight(action: currentMenuAction)
-        sidebarLeading.constant = 0
-        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut]) {
-            self.view.layoutIfNeeded()
+    /// 统一开合入口：动画交给焦点协调器，避免"焦点已动、界面还没滑"。
+    private func setSidebar(open: Bool, coordinator: UIFocusAnimationCoordinator?) {
+        guard sidebarOpen != open else { return }
+        sidebarOpen = open
+        sidebarLeading.constant = open ? 0 : -AppConfig.Sidebar.width
+        let animations = { self.view.layoutIfNeeded() }
+        if let coordinator {
+            coordinator.addCoordinatedAnimations(animations, completion: nil)
+        } else {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut],
+                           animations: animations)
         }
+    }
+
+    private func openSidebar() {
+        setSidebar(open: true, coordinator: nil)
+        sidebar.highlight(action: currentMenuAction)
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
     }
 
     private func closeSidebar() {
-        sidebarOpen = false
-        sidebarLeading.constant = -AppConfig.Sidebar.width
-        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseIn]) {
-            self.view.layoutIfNeeded()
-        }
+        setSidebar(open: false, coordinator: nil)
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
+    }
+
+    // MARK: - 焦点联动
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext,
+                                 with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+
+        let nextInSidebar = context.nextFocusedView?.isDescendant(of: sidebar) ?? false
+        let prevInSidebar = context.previouslyFocusedView?.isDescendant(of: sidebar) ?? false
+
+        if nextInSidebar && !sidebarOpen {
+            sidebar.highlight(action: currentMenuAction)
+            setSidebar(open: true, coordinator: coordinator)
+        } else if prevInSidebar && !nextInSidebar && sidebarOpen {
+            setSidebar(open: false, coordinator: coordinator)
+        }
     }
 
     // MARK: - 导航

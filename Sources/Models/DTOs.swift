@@ -88,7 +88,16 @@ extension GalleryPhotoDTO {
         let thumbURL = thumbRel.flatMap { URL(string: $0, relativeTo: baseURL) }
 
         let origRel = additional?.thumbnail?.originalUrl
-        let mediaURL = origRel.flatMap { URL(string: $0, relativeTo: baseURL) }
+        var mediaURL = origRel.flatMap { URL(string: $0, relativeTo: baseURL) }
+        // 需求 R5.1：originalUrl 缺失时，用 id + photoUUID 自己拼 o 档原图路径，
+        // 不允许详情页退化成 m 档缩略图。只有 uuid 也没有时才留空。
+        if mediaURL == nil, let uuid = photoUUID, !uuid.isEmpty {
+            let path = Endpoints.photoStream
+                .replacingOccurrences(of: "{id}", with: String(id))
+                .replacingOccurrences(of: "{tier}", with: AppConfig.ImageTier.o.rawValue)
+                .replacingOccurrences(of: "{uuid}", with: uuid)
+            mediaURL = URL(string: path, relativeTo: baseURL)
+        }
 
         let rawTime = dateTime ?? photoDateTime
         let date = NASDateFormatter.date(fromServerString: rawTime)

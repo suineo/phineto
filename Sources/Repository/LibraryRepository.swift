@@ -1,9 +1,16 @@
 import Foundation
 
+/// 时间流的一页数据（分页游标 + 按日分组结果）。
+struct TimelinePage {
+    let days: [TimelineDay]
+    let hasNext: Bool
+    let nextOffset: Int
+}
+
 /// 数据仓库：Repository 层是 UI 与网络之间的唯一中间层。
 ///
 /// 依赖方向：UI → Repository → Network → Models / Core，单向不反向。
-/// 本批已接通图库（`.all`）真实时间流；人物 / 地点 / 分类 / 相册 / 最近
+/// 本批已接通图库（`.all`）真实分页；人物 / 地点 / 分类 / 相册 / 最近
 /// 仍走 Mock 兜底，按 scope.type 在各 TODO 处分流。
 final class LibraryRepository {
 
@@ -15,16 +22,18 @@ final class LibraryRepository {
         self.session = session
     }
 
-    // MARK: - 时间流
+    // MARK: - 时间流（分页）
 
-    /// 取某条时间流在指定年份下的按日分组内容。
-    /// - Parameters:
-    ///   - scope: 流的出身（图库 / 人物 / 地点 / 分类 / 相册 / 最近）
-    ///   - year: 选中年份；nil 表示当前年
-    func timeline(for scope: TimelineScope,
-                  year: Int?,
-                  completion: @escaping (Result<[TimelineDay], Error>) -> Void) {
-        // 本批只接通图库全量流；其余 scope 仍 Mock，后续按类型分流：
+    /// 取某条时间流某一年的一页数据。
+    ///
+    /// 分页是刚需：单页 limit=35 会在 11 月底就断流（2026-12-15 真机实测），
+    /// 必须靠 offset 连续拉取，跨页的同一天由上层合并。
+    func timelinePage(for scope: TimelineScope,
+                      year: Int,
+                      offset: Int,
+                      limit: Int,
+                      completion: @escaping (Result<TimelinePage, Error>) -> Void) {
+        // 本批只接通图库全量流；其余 scope 仍 Mock：
         //   .favorite  gallery/getList 带 is_collect=1
         //   .person   ai-person/photoLibrary/list（personId）
         //   .place    search/results 带 photo_location 过滤（country/city，bbox 逻辑保留）
@@ -32,19 +41,17 @@ final class LibraryRepository {
         //   .album    album/photos（albumId，offset 翻页）
         //   .recent   explore/recent_timeline 先取有内容的天，再按天 getList
         guard scope.type == .all else {
-            completion(.success(Self.makeMockTimeline(year: year)))
+            let mock = offset == 0 ? Self.makeMockTimeline(year: year) : []
+            completion(.success(TimelinePage(days: mock, hasNext: false, nextOffset: offset)))
             return
         }
 
-        let targetYear = year ?? Calendar.current.component(.year, from: Date())
         // 时间参数格式 yyyy:MM:dd HH:mm:ss（冒号分隔，不是短横线）。
-        let startTime = "\(targetYear):01:01 00:00:00"
-        let endTime = "\(targetYear):12:31 23:59:59"
         let query: [String: String] = [
-            "start_time": startTime,
-            "end_time": endTime,
-            "limit": "35",
-            "offset": "0",
+            "start_time": "\(year):01:01 00:00:00",
+            "end_time": "\(year):12:31 23:59:59",
+            "limit": "\(limit)",
+            "offset": "\(offset)",
             "mode": "index"
         ]
 
@@ -56,7 +63,12 @@ final class LibraryRepository {
                     let resp = try JSONDecoder().decode(GalleryListResponseDTO.self, from: data)
                     let photos = resp.data?.list ?? []
                     let items = photos.map { $0.toMediaItem(baseURL: self.api.baseURL) }
-                    completion(.success(self.groupByDay(items: items)))
+                    // 服务端给了 hasNext 就用它；没给则按「本页没满」判断到底。
+                    let hasNext = resp.data?.hasNext ?? (photos.count >= limit)
+                    completion(.success(TimelinePage(
+                        days: self.groupByDay(items: items),
+                        hasNext: hasNext && !photos.isEmpty,
+                        nextOffset: offset + photos.count)))
                 } catch {
                     completion(.failure(error))
                 }
@@ -106,10 +118,9 @@ final class LibraryRepository {
 
 private extension LibraryRepository {
 
-    static func makeMockTimeline(year: Int?) -> [TimelineDay] {
+    static func makeMockTimeline(year: Int) -> [TimelineDay] {
         let calendar = Calendar(identifier: .gregorian)
         let now = Date()
-        let targetYear = year ?? calendar.component(.year, from: now)
 
         let locations = ["大连市", "沈阳市", "北京市", "上海市", ""]
         var days: [TimelineDay] = []
@@ -118,7 +129,7 @@ private extension LibraryRepository {
         for dayOffset in (0..<60).reversed() {
             guard let date = calendar.date(byAdding: .day, value: -dayOffset, to: now) else { continue }
             let comp = calendar.dateComponents([.year], from: date)
-            guard comp.year == targetYear else { continue }
+            guard comp.year == year else { continue }
 
             var items: [MediaItem] = []
             let dateStr = NASDateFormatter.server.string(from: date)
