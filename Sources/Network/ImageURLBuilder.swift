@@ -9,7 +9,10 @@ import Foundation
 enum ImageURLBuilder {
 
     static var baseURL: URL? {
-        URL(string: AppConfig.baseURLString)
+        if let nas = SessionStore.shared.nasURL, !nas.isEmpty {
+            return NASAddress.httpBaseURL(from: nas)
+        }
+        return URL(string: AppConfig.baseURLString)
     }
 
     /// 图片缩略图 / 原图地址。uuid 缺失时返回 nil，由加载器给占位。

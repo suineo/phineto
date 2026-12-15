@@ -3,7 +3,8 @@ import Foundation
 /// 数据仓库：Repository 层是 UI 与网络之间的唯一中间层。
 ///
 /// 依赖方向：UI → Repository → Network → Models / Core，单向不反向。
-/// 本批先用 Mock 数据把界面与导航链路跑通；真实接口在各 TODO 处分流接入。
+/// 本批已接通图库（`.all`）真实时间流；人物 / 地点 / 分类 / 相册 / 最近
+/// 仍走 Mock 兜底，按 scope.type 在各 TODO 处分流。
 final class LibraryRepository {
 
     private let api: APIClient
@@ -23,16 +24,46 @@ final class LibraryRepository {
     func timeline(for scope: TimelineScope,
                   year: Int?,
                   completion: @escaping (Result<[TimelineDay], Error>) -> Void) {
-        // TODO: 真实接口按 scope.type 分流：
-        //   .all       gallery/getList（mode=index，start_time/end_time/limit/offset）
+        // 本批只接通图库全量流；其余 scope 仍 Mock，后续按类型分流：
         //   .favorite  gallery/getList 带 is_collect=1
-        //   .person    ai-person/photoLibrary/list（personId）
-        //   .place     search/results 带 photo_location 过滤（country/city，bbox 逻辑保留）
-        //   .category  search/results 带分类过滤（path/body）
-        //   .album     album/photos（albumId，offset 翻页）
-        //   .recent    explore/recent_timeline 先取有内容的天，再按天 getList
+        //   .person   ai-person/photoLibrary/list（personId）
+        //   .place    search/results 带 photo_location 过滤（country/city，bbox 逻辑保留）
+        //   .category search/results 带分类过滤（path/body）
+        //   .album    album/photos（albumId，offset 翻页）
+        //   .recent   explore/recent_timeline 先取有内容的天，再按天 getList
+        guard scope.type == .all else {
+            completion(.success(Self.makeMockTimeline(year: year)))
+            return
+        }
+
+        let targetYear = year ?? Calendar.current.component(.year, from: Date())
         // 时间参数格式 yyyy:MM:dd HH:mm:ss（冒号分隔，不是短横线）。
-        completion(.success(Self.makeMockTimeline(year: year)))
+        let startTime = "\(targetYear):01:01 00:00:00"
+        let endTime = "\(targetYear):12:31 23:59:59"
+        let query: [String: String] = [
+            "start_time": startTime,
+            "end_time": endTime,
+            "limit": "35",
+            "offset": "0",
+            "mode": "index"
+        ]
+
+        api.get(path: Endpoints.galleryGetList, query: query) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let data):
+                do {
+                    let resp = try JSONDecoder().decode(GalleryListResponseDTO.self, from: data)
+                    let photos = resp.data?.list ?? []
+                    let items = photos.map { $0.toMediaItem(baseURL: self.api.baseURL) }
+                    completion(.success(self.groupByDay(items: items)))
+                } catch {
+                    completion(.failure(error))
+                }
+            case .failure(let err):
+                completion(.failure(err))
+            }
+        }
     }
 
     // MARK: - 二级分类
@@ -48,9 +79,30 @@ final class LibraryRepository {
         //   media_types media_category/list
         completion(.success(Self.makeMockCategories(action: action)))
     }
+
+    // MARK: - 分组
+
+    /// 按日期分组，保持服务端返回顺序。
+    private func groupByDay(items: [MediaItem]) -> [TimelineDay] {
+        var order: [String] = []
+        var map: [String: [MediaItem]] = [:]
+        for item in items {
+            if map[item.dateKey] == nil { order.append(item.dateKey) }
+            map[item.dateKey, default: []].append(item)
+        }
+        return order.compactMap { key in
+            guard let group = map[key], !group.isEmpty else { return nil }
+            let date = NASDateFormatter.date(fromServerString: group.first?.dateTime)
+            return TimelineDay(
+                id: key,
+                title: date.map { NASDateFormatter.displayDate($0) } ?? key,
+                subtitle: "\(group.count) 项",
+                items: group)
+        }
+    }
 }
 
-// MARK: - Mock 数据（本批占位，接真实接口后删除）
+// MARK: - Mock 数据（其余 scope 兜底，接真实接口后删除）
 
 private extension LibraryRepository {
 

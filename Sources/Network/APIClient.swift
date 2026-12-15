@@ -15,14 +15,22 @@ enum APIError: Error {
 final class APIClient {
 
     private let session: URLSession
-    private let baseURL: URL
+    let baseURL: URL
 
     /// 登录后拿到的 accesstoken；图片流只需要它，不需要 authx。
     var token: String?
 
-    init(baseURL: URL, session: URLSession = .shared) {
+    init(baseURL: URL, session: URLSession? = nil) {
         self.baseURL = baseURL
-        self.session = session
+        if let session {
+            self.session = session
+        } else {
+            let cfg = URLSessionConfiguration.default
+            cfg.timeoutIntervalForRequest = 15
+            self.session = URLSession(configuration: cfg,
+                                      delegate: LocalTrustDelegate(),
+                                      delegateQueue: .main)
+        }
     }
 
     // MARK: - 请求入口

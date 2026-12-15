@@ -11,8 +11,8 @@ enum AppConfig {
 
     // MARK: - 服务端
 
-    /// NAS 远程地址。实测（2026-12-15）走公网域名是 Let's Encrypt 正规证书，ATS 可直连。
-    /// 若改走局域网 IP（自签），需要在 URLSessionDelegate 里补 serverTrust 挑战。
+    /// 兜底地址。实际连接地址由登录页输入 / 已存会话决定（本地局域网直连）。
+    /// 本应用只做本地连接飞牛 NAS，不考虑远程场景。
     static let baseURLString = "https://suineo.fnos.net"
 
     /// 图片流档位枚举（xxs / xs / s / m / o），与网页端 JS 确认的枚举一致。

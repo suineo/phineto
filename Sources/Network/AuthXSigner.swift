@@ -12,11 +12,10 @@ enum AuthXSigner {
 
     // MARK: - 凭据
 
-    /// 注意：以下两项来自 Android 版 `FnAuthUtils`。本工程仓库对外公开，
-    /// 这里先留占位；真实对接时由使用者在本地填入，不随源码分发。
-    /// 【待实现：真实凭据注入】
-    private static let apiKey = "<API_KEY>"
-    private static let apiSecret = "<API_SECRET>"
+    /// 以下两项来自 Android 版 `FnAuthUtils`，用于 fnOS 开放接口的 authx 签名。
+    /// 本工程为本地自用侧载，凭据随源码保留；请勿将源码外传。
+    private static let apiKey = "NDzZTVxnRKP8Z0jXg1VAMonaG8akvh"
+    private static let apiSecret = "EAECCF25-80A6-4666-A7C2-A76904A74AB6"
 
     /// 生成 6 位随机数字 nonce。
     private static func makeNonce() -> String {

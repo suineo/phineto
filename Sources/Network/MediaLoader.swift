@@ -9,6 +9,13 @@ final class MediaLoader {
     static let shared = MediaLoader()
 
     private let cache = NSCache<NSString, UIImage>()
+    private lazy var session: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 15
+        return URLSession(configuration: cfg,
+                          delegate: LocalTrustDelegate(),
+                          delegateQueue: .main)
+    }()
 
     private init() {
         cache.countLimit = 128
@@ -26,7 +33,7 @@ final class MediaLoader {
             return
         }
 
-        let task = URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        let task = session.dataTask(with: url) { [weak self] data, _, _ in
             guard let self else { return }
             let image = data.flatMap { UIImage(data: $0) }
             if let image {
