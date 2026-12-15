@@ -28,6 +28,9 @@ final class TimelineViewModel {
         self.selectedYear = Calendar.current.component(.year, from: Date())
     }
 
+    /// 已加载的媒体条数（跨日累加），调试读数用。
+    var itemCount: Int { days.reduce(0) { $0 + $1.items.count } }
+
     /// 年份条：最近 5 年，升序（HIG 分段控件最多 7 段）。
     var availableYears: [Int] {
         let current = Calendar.current.component(.year, from: Date())

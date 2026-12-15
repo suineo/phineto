@@ -21,6 +21,12 @@ enum AppConfig {
         case xxs, xs, s, m, o
     }
 
+    /// 调试开关。geometryHUD 打开时，图库左上角叠加实时几何读数，
+    /// 用于用一张截图确认版式是否归位（不再靠猜）。
+    enum Debug {
+        static let geometryHUD = true
+    }
+
     // MARK: - 媒体解码
 
     /// 解码像素上限（ImageIO 降采样目标）。

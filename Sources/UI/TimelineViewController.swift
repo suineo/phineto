@@ -13,6 +13,8 @@ final class TimelineViewController: UIViewController {
     private let titleLabel = UILabel()
     private let yearBar = UISegmentedControl()
     private var collectionView: UICollectionView!
+    private let gridContainer = UIView()
+    private var geometryHUD: DebugGeometryHUD?
     private let emptyLabel = UILabel()
 
     init(repository: LibraryRepository, scope: TimelineScope) {
@@ -71,6 +73,10 @@ final class TimelineViewController: UIViewController {
     }
 
     private func setupCollection() {
+        // 水平位置只由这个容器决定：贴 80/80，内部网格零左右 inset。
+        gridContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(gridContainer)
+
         collectionView = UICollectionView(frame: .zero,
                                           collectionViewLayout: TimelineLayout.makeTimelineLayout())
         collectionView.backgroundColor = .clear
@@ -82,17 +88,55 @@ final class TimelineViewController: UIViewController {
         collectionView.delegate = self
         collectionView.prefetchDataSource = self
         collectionView.remembersLastFocusedIndexPath = true
-        // 关闭安全区自动内边距：几何只由 section insets 决定，避免整体右移。
+        // 三件套：关掉安全区自动内边距、关掉边距外扩、内容 inset 归零。
         collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.insetsLayoutMarginsFromSafeArea = false
+        collectionView.layoutMargins = .zero
+        collectionView.contentInset = .zero
         collectionView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(collectionView)
+        gridContainer.addSubview(collectionView)
 
+        let side = AppConfig.Grid.sideInset
         NSLayoutConstraint.activate([
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collectionView.topAnchor.constraint(equalTo: yearBar.bottomAnchor, constant: 16),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            gridContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
+            gridContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -side),
+            gridContainer.topAnchor.constraint(equalTo: yearBar.bottomAnchor, constant: 16),
+            gridContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            collectionView.leadingAnchor.constraint(equalTo: gridContainer.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: gridContainer.trailingAnchor),
+            collectionView.topAnchor.constraint(equalTo: gridContainer.topAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: gridContainer.bottomAnchor)
         ])
+
+        if AppConfig.Debug.geometryHUD {
+            geometryHUD = DebugGeometryHUD.attach(to: view)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // 兜底：内容不比容器宽时，不许留下任何横向偏移。
+        if collectionView.contentSize.width <= collectionView.bounds.width + 0.5,
+           collectionView.contentOffset.x != 0 {
+            collectionView.contentOffset.x = 0
+        }
+        refreshGeometryHUD()
+    }
+
+    private func refreshGeometryHUD() {
+        guard let hud = geometryHUD else { return }
+        let cells = collectionView.indexPathsForVisibleItems
+            .sorted { $0.item < $1.item }
+            .compactMap { collectionView.cellForItem(at: $0)?.frame }
+        hud.refresh(host: view,
+                    gridFrame: gridContainer.frame,
+                    collectionFrame: collectionView.frame,
+                    offset: collectionView.contentOffset,
+                    contentSize: collectionView.contentSize,
+                    insets: collectionView.contentInset,
+                    cellFrames: cells,
+                    count: viewModel.itemCount)
     }
 
     private func setupEmptyState() {

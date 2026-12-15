@@ -40,19 +40,32 @@ final class CategoryGridViewController: UIViewController {
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.remembersLastFocusedIndexPath = true
-        // 同时间流：关掉安全区自动内边距，避免网格整体偏右。
+        // 同时间流：左右位置交给 80/80 的容器，网格内部零 inset。
         collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.insetsLayoutMarginsFromSafeArea = false
+        collectionView.layoutMargins = .zero
+        collectionView.contentInset = .zero
         collectionView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(collectionView)
 
+        let gridContainer = UIView()
+        gridContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(gridContainer)
+        gridContainer.addSubview(collectionView)
+
+        let side = AppConfig.Grid.sideInset
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: AppConfig.Grid.sideInset),
+            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
             titleLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: AppConfig.Grid.topInset),
 
-            collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            collectionView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 16),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            gridContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
+            gridContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -side),
+            gridContainer.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 16),
+            gridContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            collectionView.leadingAnchor.constraint(equalTo: gridContainer.leadingAnchor),
+            collectionView.trailingAnchor.constraint(equalTo: gridContainer.trailingAnchor),
+            collectionView.topAnchor.constraint(equalTo: gridContainer.topAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: gridContainer.bottomAnchor)
         ])
 
         loadData()

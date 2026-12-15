@@ -5,9 +5,11 @@ import UIKit
 /// 几何取自 `AppConfig.Grid`（HIG 四列：410×231，横距 40，左右 80，上下 60）。
 /// 这里只产出布局，不写颜色、焦点样式。
 ///
-/// 2026-12-15 修正：group 宽度由「absolute 1760」改为「fractional 1.0」。
-/// 绝对宽度在竖向布局里会与 section 有效宽度各自计算，容易整体右移；
-/// 改成填满 section 后，列宽与间距仍由 item/spacing 决定，水平位置只由 section 内边距决定。
+/// 2026-12-15 第二次修正（真机两轮仍偏右后）：
+/// 左右位置改由「视图层固定容器」保证——collection view 贴在 80/80 的容器里，
+/// section 左右 inset 为 0，item 用 fractionalWidth(1/4) 均分。
+/// 这样水平位置只有一处来源（容器 frame），布局内部再怎么算都只会得到
+/// (容器宽 - 3×间距) / 4 的等宽列，不可能单侧偏。
 enum TimelineLayout {
 
     static let dayHeaderKind = "timeline-day-header"
@@ -23,9 +25,10 @@ enum TimelineLayout {
             section.boundarySupplementaryItems = [header]
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 30,
-                leading: AppConfig.Grid.sideInset,
+                leading: 0,
                 bottom: 10,
-                trailing: AppConfig.Grid.sideInset)
+                trailing: 0)
+            section.supplementariesFollowContentInsets = false
         }
     }
 
@@ -34,9 +37,9 @@ enum TimelineLayout {
         makeSections { section in
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 20,
-                leading: AppConfig.Grid.sideInset,
+                leading: 0,
                 bottom: AppConfig.Grid.bottomInset,
-                trailing: AppConfig.Grid.sideInset)
+                trailing: 0)
         }
     }
 
@@ -45,24 +48,28 @@ enum TimelineLayout {
     private static func makeSections(
         _ configure: (NSCollectionLayoutSection) -> Void
     ) -> UICollectionViewCompositionalLayout {
-        typealias Grid = AppConfig.Grid
-
         let itemSize = NSCollectionLayoutSize(
-            widthDimension: .absolute(Grid.tileWidth),
-            heightDimension: .absolute(Grid.tileHeight))
+            widthDimension: .fractionalWidth(1.0 / CGFloat(AppConfig.Grid.columns)),
+            heightDimension: .absolute(AppConfig.Grid.tileHeight))
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
+        item.contentInsets = NSDirectionalEdgeInsets(top: 0,
+                                                     leading: 0,
+                                                     bottom: 0,
+                                                     trailing: 0)
 
         let groupSize = NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(1.0),
-            heightDimension: .absolute(Grid.tileHeight))
+            heightDimension: .absolute(AppConfig.Grid.tileHeight))
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize,
                                                         subitems: [item])
-        group.interItemSpacing = .fixed(Grid.horizontalSpacing)
+        group.interItemSpacing = .fixed(AppConfig.Grid.horizontalSpacing)
 
         let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 40
+        section.interGroupSpacing = AppConfig.Grid.verticalSpacing
         configure(section)
 
-        return UICollectionViewCompositionalLayout(section: section)
+        let layout = UICollectionViewCompositionalLayout(section: section)
+        layout.configuration.contentInsetsReference = .none
+        return layout
     }
 }
