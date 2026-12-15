@@ -1,0 +1,99 @@
+import UIKit
+
+/// 大图详情页。
+///
+/// 需求 R5：左下角长期显示日期 + 地点，可调出小菜单；R7：无退出程序面板。
+/// 视频播放器（AVPlayer）放到后续批次；本批详情图先走图片流。
+final class DetailViewController: UIViewController {
+
+    private let item: MediaItem
+
+    private let imageView = UIImageView()
+    private let metaLabel = UILabel()
+    private let locationLabel = UILabel()
+    private let menuButton = UIButton(type: .system)
+
+    init(item: MediaItem) {
+        self.item = item
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        setupImage()
+        setupOverlay()
+        loadImage()
+    }
+
+    private func setupImage() {
+        imageView.contentMode = .scaleAspectFit
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(imageView)
+        NSLayoutConstraint.activate([
+            imageView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            imageView.topAnchor.constraint(equalTo: view.topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+    }
+
+    private func setupOverlay() {
+        metaLabel.font = .systemFont(ofSize: 26, weight: .medium)
+        metaLabel.textColor = .white
+        metaLabel.shadowColor = .black
+        metaLabel.shadowOffset = CGSize(width: 0, height: 1)
+
+        locationLabel.font = .systemFont(ofSize: 22, weight: .regular)
+        locationLabel.textColor = .white.withAlphaComponent(0.85)
+        locationLabel.shadowColor = .black
+
+        metaLabel.translatesAutoresizingMaskIntoConstraints = false
+        locationLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(metaLabel)
+        view.addSubview(locationLabel)
+
+        if let date = NASDateFormatter.date(fromServerString: item.dateTime) {
+            metaLabel.text = NASDateFormatter.detailLine(date)
+        } else {
+            metaLabel.text = item.fileName
+        }
+        locationLabel.text = item.location ?? ""
+        locationLabel.isHidden = (item.location ?? "").isEmpty
+
+        var cfg = UIButton.Configuration.plain()
+        cfg.title = "更多"
+        cfg.image = UIImage(systemName: "ellipsis.circle")
+        menuButton.configuration = cfg
+        menuButton.translatesAutoresizingMaskIntoConstraints = false
+        menuButton.addTarget(self, action: #selector(openMenu), for: .primaryActionTriggered)
+        view.addSubview(menuButton)
+
+        NSLayoutConstraint.activate([
+            metaLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 90),
+            metaLabel.bottomAnchor.constraint(equalTo: locationLabel.topAnchor, constant: -6),
+            locationLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 90),
+            locationLabel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -60),
+
+            menuButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -90),
+            menuButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -60)
+        ])
+    }
+
+    private func loadImage() {
+        let url = item.mediaURL ?? item.thumbnailURL
+        guard let url else { return }
+        MediaLoader.shared.load(url: url) { [weak self] image in
+            self?.imageView.image = image
+        }
+    }
+
+    @objc private func openMenu() {
+        // 小菜单（收藏 / 详细信息 / 实况短片等）下一批接入；本批轻提示占位。
+        ToastHUD.show("详情菜单待接入")
+    }
+}

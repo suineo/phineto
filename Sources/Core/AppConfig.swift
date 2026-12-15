@@ -1,0 +1,53 @@
+import Foundation
+
+/// Phineto 全局常量与几何参数的唯一来源。
+///
+/// 几何数字对照 tvOS HIG Layout（2026-12-15 核对）：
+///   - 4 列瓦片宽 410pt，水平间距 40pt，最小垂直间距 100pt
+///   - 各列数合计均为 1760pt = 1920 - 80*2，即左右边距 80pt
+///   - 安全区上下 60pt
+/// 本文件不做任何 UI 绘制，只放数值与路径。
+enum AppConfig {
+
+    // MARK: - 服务端
+
+    /// NAS 远程地址。实测（2026-12-15）走公网域名是 Let's Encrypt 正规证书，ATS 可直连。
+    /// 若改走局域网 IP（自签），需要在 URLSessionDelegate 里补 serverTrust 挑战。
+    static let baseURLString = "https://suineo.fnos.net"
+
+    /// 图片流档位枚举（xxs / xs / s / m / o），与网页端 JS 确认的枚举一致。
+    /// 列表默认 m 档；详情页可升 o 档（原图内嵌 ICC）。
+    enum ImageTier: String {
+        case xxs, xs, s, m, o
+    }
+
+    // MARK: - 时间流网格（HIG 四列）
+
+    enum Grid {
+        static let columns: Int = 4
+        static let tileWidth: CGFloat = 410
+        static let tileHeight: CGFloat = 231 // 16:9，410 * 9/16 ≈ 230.6
+        static let horizontalSpacing: CGFloat = 40
+        /// 同一天内相邻瓦片的垂直间距。
+        static let verticalSpacing: CGFloat = 40
+        /// 两个日期分组之间的间距（HIG 标题行要求的最小 100pt）。
+        static let dayGroupSpacing: CGFloat = 100
+        static let sideInset: CGFloat = 80
+        static let topInset: CGFloat = 60
+        static let bottomInset: CGFloat = 80
+    }
+
+    // MARK: - 侧栏
+
+    enum Sidebar {
+        static let width: CGFloat = 380
+        static let rowHeight: CGFloat = 80
+        static let topInset: CGFloat = 90
+        static let bottomInset: CGFloat = 60
+    }
+
+    // MARK: - 年份胶囊
+
+    /// HIG：segmented control 最多 7 段。这里固定「最近 5 年 + 更早」= 6 段。
+    static let yearSegmentCount: Int = 6
+}
