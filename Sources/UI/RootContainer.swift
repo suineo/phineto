@@ -24,6 +24,11 @@ final class RootContainer: UIViewController {
         self.sidebar = SidebarView(entries: SidebarEntry.defaults)
         super.init(nibName: nil, bundle: nil)
         sidebar.delegate = self
+        // 焦点在侧栏行上按 Menu：由行自己消费并回调这里收起。
+        // 在聚焦视图处吃掉按键，才不会同时被系统当成"退到主页"。
+        sidebar.onMenuPressed = { [weak self] in
+            self?.closeSidebar()
+        }
     }
 
     required init?(coder: NSCoder) {

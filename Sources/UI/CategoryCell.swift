@@ -20,12 +20,15 @@ final class CategoryCell: UICollectionViewCell {
     }
 
     private func setup() {
+        // tvOS 焦点视觉开关（官方默认 false）。封面必须在聚焦时才有放大/光照。
+        imageView.adjustsImageWhenAncestorFocused = true
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = 16
-        imageView.layer.cornerCurve = .continuous
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
+
+        contentView.clipsToBounds = false
+        clipsToBounds = false
 
         titleLabel.font = .systemFont(ofSize: 24, weight: .medium)
         titleLabel.textColor = .label

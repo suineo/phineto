@@ -22,12 +22,18 @@ final class TimelineCell: UICollectionViewCell {
     }
 
     private func setup() {
+        // tvOS 焦点视觉的唯一开关：不打开这个属性，系统不会给任何放大/光照/视差。
+        // 官方文档：默认 false；置 true 后祖先获得焦点时按 focusedFrameGuide 调整图像帧，
+        // 受支持的 Apple TV 上以 Liquid Glass 效果渲染。
+        imageView.adjustsImageWhenAncestorFocused = true
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = 16
-        imageView.layer.cornerCurve = .continuous
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
+
+        // 焦点放大要能溢出 cell 边界，否则视觉被裁掉一半。
+        contentView.clipsToBounds = false
+        clipsToBounds = false
 
         badge.font = .systemFont(ofSize: 18, weight: .medium)
         badge.textColor = .white

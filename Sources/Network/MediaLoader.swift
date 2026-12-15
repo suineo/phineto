@@ -12,13 +12,23 @@ final class MediaLoader {
     private lazy var session: URLSession = {
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 15
+        // delegateQueue 用系统队列：解码与回调不在主线程，避免大图解码卡 UI。
         return URLSession(configuration: cfg,
                           delegate: LocalTrustDelegate(),
-                          delegateQueue: .main)
+                          delegateQueue: nil)
     }()
 
     private init() {
         cache.countLimit = 128
+    }
+
+    /// 图片流必须带 `accesstoken`（实测：不带会 401，表现为整屏纯色占位）。
+    private func request(for url: URL) -> URLRequest {
+        var req = URLRequest(url: url)
+        if let token = SessionStore.shared.token, !token.isEmpty {
+            req.setValue(token, forHTTPHeaderField: "accesstoken")
+        }
+        return req
     }
 
     /// 加载一张图。url 为 nil 或失败时回调 nil，由 cell 画占位。
@@ -33,7 +43,7 @@ final class MediaLoader {
             return
         }
 
-        let task = session.dataTask(with: url) { [weak self] data, _, _ in
+        let task = session.dataTask(with: request(for: url)) { [weak self] data, _, _ in
             guard let self else { return }
             let image = data.flatMap { UIImage(data: $0) }
             if let image {

@@ -14,6 +14,10 @@ final class SidebarView: UIView {
 
     weak var delegate: SidebarViewDelegate?
 
+    /// 焦点在侧栏行上按下 Menu 时回调（用于收起侧栏）。
+    /// 必须在最深层（聚焦视图）消费按键，才能保证事件不再冒泡到系统触发退到主页。
+    var onMenuPressed: (() -> Void)?
+
     private let blurEffectView = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
     private let stackView = UIStackView()
     private var rows: [SidebarRow] = []
@@ -60,6 +64,9 @@ final class SidebarView: UIView {
                 guard let self else { return }
                 self.delegate?.sidebar(self, didSelect: entry)
             }
+            row.onMenu = { [weak self] in
+                self?.onMenuPressed?()
+            }
             rows.append(row)
             stackView.addArrangedSubview(row)
             row.heightAnchor.constraint(equalToConstant: AppConfig.Sidebar.rowHeight).isActive = true
@@ -81,6 +88,8 @@ final class SidebarRow: UIButton {
 
     let entry: SidebarEntry
     var onSelect: (() -> Void)?
+    /// Menu 键（返回）回调：在本行消费，避免事件冒泡到系统退到主页。
+    var onMenu: (() -> Void)?
 
     private let iconView = UIImageView()
     private let textLabel = UILabel()
@@ -125,6 +134,15 @@ final class SidebarRow: UIButton {
 
     /// tvOS 焦点：用 canBecomeFocused 声明可聚焦（tvOS 无 isFocusable 属性）。
     override var canBecomeFocused: Bool { true }
+
+    /// 在聚焦视图处消费 Menu 键，避免事件冒泡到系统触发退到主页。
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { $0.type == .menu }) {
+            onMenu?()
+            return
+        }
+        super.pressesBegan(presses, with: event)
+    }
 
     @objc private func handleSelect() {
         onSelect?()

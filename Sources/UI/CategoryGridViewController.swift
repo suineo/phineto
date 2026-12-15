@@ -40,6 +40,8 @@ final class CategoryGridViewController: UIViewController {
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.remembersLastFocusedIndexPath = true
+        // 同时间流：关掉安全区自动内边距，避免网格整体偏右。
+        collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
 

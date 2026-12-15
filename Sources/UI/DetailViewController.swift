@@ -96,4 +96,13 @@ final class DetailViewController: UIViewController {
         // 小菜单（收藏 / 详细信息 / 实况短片等）下一批接入；本批轻提示占位。
         ToastHUD.show("详情菜单待接入")
     }
+
+    /// Menu 键 = 返回上一屏（tvOS 规范）。在此消费，避免事件冒泡到系统退到主页。
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { $0.type == .menu }) {
+            dismiss(animated: true)
+            return
+        }
+        super.pressesBegan(presses, with: event)
+    }
 }

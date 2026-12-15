@@ -79,6 +79,9 @@ final class TimelineViewController: UIViewController {
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.remembersLastFocusedIndexPath = true
+        // 关键：默认 .automatic 会把 tvOS 安全区再次叠到内容上，
+        // 导致网格比标题多缩进约 90pt、整体偏右。几何已由 section insets 统一控制。
+        collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(collectionView)
 
