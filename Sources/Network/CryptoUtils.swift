@@ -46,6 +46,7 @@ enum CryptoUtils {
         }
         // 用 [UInt8] 局部数组做缓冲，避免 Data 在 withUnsafeMutableBytes 闭包内外的排他访问冲突。
         var outBytes = [UInt8](repeating: 0, count: plaintext.count + kCCBlockSizeAES128)
+        let outCount = outBytes.count
         var outLen: size_t = 0
 
         let status = plaintext.withUnsafeBytes { plainPtr in
@@ -59,7 +60,7 @@ enum CryptoUtils {
                             keyPtr.baseAddress, kCCKeySizeAES256,
                             ivPtr.baseAddress,
                             plainPtr.baseAddress, plaintext.count,
-                            outPtr.baseAddress, outBytes.count,
+                            outPtr.baseAddress, outCount,
                             &outLen)
                     }
                 }
