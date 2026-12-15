@@ -8,11 +8,9 @@ on:
       - '**.md'
   workflow_dispatch:
 
-# 同一分支只留最新一次：新推送顶掉还在排队的旧任务。
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
+# 注意：这里刻意不加 concurrency.cancel-in-progress。
+# 2026-12-15 实测：加上之后两次构建都在启动 1 秒内被自己取消（同组排队相互取消），
+# 反而比不做并发控制更慢。要省排队就用 workflow_dispatch 手动触发。
 jobs:
   build:
     # macos-15 是最新镜像，容量最少、队列最长；macos-14 同样带 Xcode 16.x，
