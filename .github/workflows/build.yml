@@ -3,31 +3,40 @@ name: build
 on:
   push:
     branches: [main]
+    # 只改文档不触发构建，省排队。
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
+
+# 同一分支只留最新一次：新推送顶掉还在排队的旧任务。
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    # macos-15 自带 Xcode 16（含 tvOS 18 SDK），编 deployment target 17.0 的 app 最稳。
-    # 想用 tvOS 26 SDK 就把下面这行换成 macos-26，并在下一步里确认 xcodebuild -showsdks 有 appletvos26。
-    runs-on: macos-15
+    # macos-15 是最新镜像，容量最少、队列最长；macos-14 同样带 Xcode 16.x，
+    # 能编 tvOS 17 target。若 macos-14 也开始久等，换回 macos-15 再对比。
+    runs-on: macos-14
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
       - name: 打印工具链（失败时先看这里）
         run: |
           xcodebuild -version
-          echo "---- SDKs ----"
-          xcodebuild -showsdks || true
-
-      - name: 安装 XcodeGen
-        run: brew install xcodegen
+          xcodebuild -showsdks | grep -i -E 'tvOS|iOS' || true
 
       - name: 生成 .xcodeproj
         run: xcodegen generate
 
       - name: 编译（不签名）
         run: |
+          set +e
           xcodebuild \
             -project Phineto.xcodeproj \
             -scheme Phineto \
@@ -38,7 +47,15 @@ jobs:
             archive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" > build.log 2>&1
+          status=$?
+          # 只把错误行打出来，日志不再刷几万行。
+          grep -E 'error:|BUILD (SUCCEEDED|FAILED)' build.log || true
+          if [ $status -ne 0 ]; then
+            echo "---- 构建失败，末尾 60 行 ----"
+            tail -60 build.log
+            exit 1
+          fi
 
       - name: 打成 ipa（未签名，交给 atvloadly 重签）
         run: |
