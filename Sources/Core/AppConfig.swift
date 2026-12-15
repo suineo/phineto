@@ -24,7 +24,11 @@ enum AppConfig {
     /// 调试开关。geometryHUD 打开时，图库左上角叠加实时几何读数，
     /// 用于用一张截图确认版式是否归位（不再靠猜）。
     enum Debug {
+        /// 网格几何读数（定位版式偏移时用）。
         static let geometryHUD = false
+        /// 详情页网络实测叠层：主机 / 状态码 / 字节数 / 传输耗时 / 解码耗时。
+        /// 用于把「原图 5 秒」拆成可验证的数字，定案后关掉。
+        static let networkHUD = true
     }
 
     // 解码尺寸不在这里定：由 ScreenMetrics 按「屏幕 pt × scale」计算（4K 电视 scale=2）。

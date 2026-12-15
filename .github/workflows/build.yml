@@ -21,6 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 只用来看这台 runner 有没有 Xcode 26（tvOS 26 SDK）。
+      # UIGlassEffect 是 tvOS 26.0+ 的 API，没有 26 SDK 就编译不过，
+      # 也拿不到真正的 Liquid Glass 材质。先打日志，再决定要不要切工具链。
+      - name: 列出可用 Xcode
+        run: ls /Applications | grep -i xcode || true
+
       - name: 安装 XcodeGen
         run: brew install xcodegen
 

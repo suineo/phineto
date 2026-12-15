@@ -95,6 +95,10 @@ final class TimelineViewController: UIViewController {
         collectionView.insetsLayoutMarginsFromSafeArea = false
         collectionView.layoutMargins = .zero
         collectionView.contentInset = .zero
+        // 焦点放大是系统在 cell 之外画的浮动层，collection view 自己裁边界就会
+        // 把最左列的左边两个圆角、最右列的右边两个圆角切掉（真机复现过）。
+        // 关闭裁剪比"往外扩 30pt 留白"更直接，两者同时存在也不冲突。
+        collectionView.clipsToBounds = false
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         gridContainer.addSubview(collectionView)
 
@@ -228,8 +232,10 @@ extension TimelineViewController: UICollectionViewDelegate {
         onOpenDetail?(item)
     }
 
-    /// 焦点在某个瓦片上停留 350ms，就当作"马上要打开它"，
-    /// 把 m 档和 o 档都预热进磁盘/内存 —— 这是"进大图要等"最关键的一刀。
+    /// 焦点在某个瓦片上停留 350ms，就当作"马上要打开它"：
+    /// m 档按瓦片尺寸解码预热（万一详情页第一帧要用），
+    /// o 档只把字节拉进磁盘、**不解码** —— 原图十几 MB，逐张解 3840px
+    /// 会在列表里抢 CPU，而进详情时从磁盘读一次、解一次就够。
     func collectionView(_ collectionView: UICollectionView,
                         didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
                         with coordinator: UIFocusAnimationCoordinator) {
@@ -239,10 +245,8 @@ extension TimelineViewController: UICollectionViewDelegate {
         focusPrefetch?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard self != nil else { return }
-            MediaLoader.shared.preload(url: item.thumbnailURL,
-                                       maxPixelSize: ScreenMetrics.detailMaxPixel)
-            MediaLoader.shared.preload(url: item.mediaURL,
-                                       maxPixelSize: ScreenMetrics.detailMaxPixel)
+            // o 档：只下字节，走详情会话，和网格缩略图不抢连接。
+            MediaLoader.shared.prefetchBytes(url: item.mediaURL, priority: .detail)
         }
         focusPrefetch = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -258,7 +262,8 @@ extension TimelineViewController: UICollectionViewDataSourcePrefetching {
         for indexPath in indexPaths {
             guard let item = viewModel.item(at: indexPath) else { continue }
             MediaLoader.shared.preload(url: item.thumbnailURL,
-                                        maxPixelSize: ScreenMetrics.tileMaxPixel)
+                                        maxPixelSize: ScreenMetrics.tileMaxPixel,
+                                        cornerRadius: TimelineCell.cornerRadiusInPixels)
         }
     }
 

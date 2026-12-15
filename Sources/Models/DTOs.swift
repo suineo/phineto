@@ -84,11 +84,13 @@ extension GalleryPhotoDTO {
     func toMediaItem(baseURL: URL) -> MediaItem {
         let kind: MediaKind = (category == "video") ? .video : .photo
 
+        // 地址一律归一到会话里的局域网主机（服务端可能给绝对公网 URL，
+        // 那样缩略图走内网、原图走公网，就是"原图 5 秒"的来源之一）。
         let thumbRel = additional?.thumbnail?.mUrl ?? additional?.thumbnail?.sUrl
-        let thumbURL = thumbRel.flatMap { URL(string: $0, relativeTo: baseURL) }
+        let thumbURL = MediaURLResolver.resolve(thumbRel, base: baseURL)
 
         let origRel = additional?.thumbnail?.originalUrl
-        var mediaURL = origRel.flatMap { URL(string: $0, relativeTo: baseURL) }
+        var mediaURL = MediaURLResolver.resolve(origRel, base: baseURL)
         // 需求 R5.1：originalUrl 缺失时，用 id + photoUUID 自己拼 o 档原图路径，
         // 不允许详情页退化成 m 档缩略图。只有 uuid 也没有时才留空。
         if mediaURL == nil, let uuid = photoUUID, !uuid.isEmpty {
@@ -96,7 +98,7 @@ extension GalleryPhotoDTO {
                 .replacingOccurrences(of: "{id}", with: String(id))
                 .replacingOccurrences(of: "{tier}", with: AppConfig.ImageTier.o.rawValue)
                 .replacingOccurrences(of: "{uuid}", with: uuid)
-            mediaURL = URL(string: path, relativeTo: baseURL)
+            mediaURL = MediaURLResolver.resolve(path, base: baseURL)
         }
 
         let rawTime = dateTime ?? photoDateTime

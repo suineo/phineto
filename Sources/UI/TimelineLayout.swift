@@ -29,6 +29,11 @@ enum TimelineLayout {
                                                    heightDimension: .absolute(58)),
                 elementKind: dayHeaderKind,
                 alignment: .top)
+            // 官方（tvOS 13+）：pinToVisibleBounds = true 让日头钉在滚动可见边界，
+            // zIndex 要大于 1 才会盖在内容之上 —— 这就是「日期上滚后停住」的官方做法，
+            // 不需要任何手写吸顶逻辑。
+            header.pinToVisibleBounds = true
+            header.zIndex = 10
             section.boundarySupplementaryItems = [header]
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 30,

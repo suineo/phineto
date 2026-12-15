@@ -4,6 +4,13 @@ import UIKit
 ///
 /// 需求 R5：左下角长期显示日期 + 地点，可调出小菜单；R7：无退出程序面板。
 /// 视频播放器（AVPlayer）放到后续批次；本批详情图先走图片流。
+///
+/// 2026-12-16 针对「原图要等 5 秒」：
+///   ① o 档请求走 `MediaLoader.Priority.detail`（独立 URLSession，不排在缩略图队列后）；
+///   ② L2 磁盘按 URL 单键，同一份字节不再重复下载；
+///   ③ 打开瞬间先用瓦片尺寸的位图占位（磁盘命中、几十毫秒），再换 m、再换 o；
+///   ④ 右上角 NetworkHUD 把这次 o 档的字节数/耗时/解码耗时打在屏幕上，
+///      用来判断是「文件太大」还是「服务端现生成」。
 final class DetailViewController: UIViewController {
 
     private let item: MediaItem
@@ -12,6 +19,7 @@ final class DetailViewController: UIViewController {
     private let metaLabel = UILabel()
     private let locationLabel = UILabel()
     private let menuButton = UIButton(type: .system)
+    private var networkHUD: NetworkHUD?
 
     init(item: MediaItem) {
         self.item = item
@@ -22,11 +30,19 @@ final class DetailViewController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    deinit {
+        MediaLoader.shared.onMetrics = nil
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
         setupImage()
         setupOverlay()
+        networkHUD = NetworkHUD.attachIfEnabled(to: view)
+        MediaLoader.shared.onMetrics = { [weak self] metrics in
+            self?.networkHUD?.show(metrics)
+        }
         loadImage()
     }
 
@@ -85,26 +101,22 @@ final class DetailViewController: UIViewController {
     }
 
     private func loadImage() {
-        // 三段式，越靠后越清晰，任何一段到了就换，不等后一段：
-        //   ① 瓦片缩略图（大概率已在内存，进大图第一帧就有内容）
-        //   ② m 档 1707px（约 117KB，局域网几十毫秒）
-        //   ③ o 档原图（画质来源），按屏幕像素 1920 解码
-        // 之前慢的根因有三条：o 档解码到 3840（像素翻 4 倍）、没有磁盘缓存（每次重下）、
-        // 没有预取（打开瞬间才开始下载）。三条都在这版处理掉了。
+        // 三段式，任何一段到了就换，不等后一段：
+        //   ① 瓦片尺寸位图（磁盘里已有字节，解码几十毫秒）—— 立刻有内容
+        //   ② m 档按屏幕像素解码（同一份字节的另一次解码，不额外下载）
+        //   ③ o 档原图（局域网内唯一高画质来源）
         if let thumb = item.thumbnailURL {
             MediaLoader.shared.load(url: thumb,
-                                    maxPixelSize: ScreenMetrics.tileMaxPixel) { [weak self] image in
+                                    maxPixelSize: ScreenMetrics.tileMaxPixel,
+                                    priority: .detail) { [weak self] image in
                 guard let self, self.imageView.image == nil, let image else { return }
                 self.imageView.image = image
             }
-        }
-
-        if let medium = item.thumbnailURL {
-            MediaLoader.shared.load(url: medium,
-                                    maxPixelSize: ScreenMetrics.detailMaxPixel) { [weak self] image in
+            MediaLoader.shared.load(url: thumb,
+                                    maxPixelSize: ScreenMetrics.detailMaxPixel,
+                                    priority: .detail) { [weak self] image in
                 guard let self, let image else { return }
-                // m 档到了就换掉模糊的瓦片图；之后 o 档到了再覆盖一次。
-                if self.imageView.image?.size.width ?? 0 < image.size.width {
+                if (self.imageView.image?.size.width ?? 0) < image.size.width {
                     self.imageView.image = image
                 }
             }
@@ -112,7 +124,8 @@ final class DetailViewController: UIViewController {
 
         guard let original = item.mediaURL else { return }
         MediaLoader.shared.load(url: original,
-                                maxPixelSize: ScreenMetrics.detailMaxPixel) { [weak self] image in
+                                maxPixelSize: ScreenMetrics.detailMaxPixel,
+                                priority: .detail) { [weak self] image in
             guard let self, let image else { return }
             self.imageView.image = image
         }

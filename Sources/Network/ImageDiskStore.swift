@@ -5,7 +5,11 @@ import Foundation
 /// 为什么必须自己做，不能用 `URLCache`：
 ///   - 图片流请求带 `accesstoken` 头，且服务端不返回可用于协商缓存的响应头，
 ///     `URLCache` 基本不会命中；
-///   - 我们需要按「URL + 目标像素档」分键，因为同一张图在瓦片和详情是两份数据。
+///   - 下载回来的字节和解码尺寸无关，所以 L2 **只按 URL 分键**。
+///
+/// 2026-12-16 修正：早先按「URL + 目标像素档」分键，导致同一张 m 档图在瓦片
+/// (820px) 和详情 (3840px) 各下一遍 —— 同一份字节下载两次，白等一个网络往返。
+/// 现在字节只存一份，解码尺寸由 L1（内存位图，按 URL+像素 分键）承担。
 ///
 /// 只存下载回来的原始字节（JPEG/HEIC），不存解码后的位图：
 /// 位图占 4 倍以上体积且无法跨进程复用，解码到 1920 只要几十毫秒。
@@ -25,8 +29,9 @@ final class ImageDiskStore {
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    func key(url: URL, maxPixelSize: CGFloat) -> String {
-        MD5.hex("\(url.absoluteString)|\(Int(maxPixelSize))")
+    /// 字节缓存键：只由 URL 决定（与解码尺寸无关）。
+    func key(url: URL) -> String {
+        MD5.hex(url.absoluteString)
     }
 
     /// 只判断存在，不读内容（主线程安全，用于"还需不需要等网络"的决策）。

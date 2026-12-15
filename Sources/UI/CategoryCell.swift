@@ -5,6 +5,7 @@ final class CategoryCell: UICollectionViewCell {
 
     static let reuseID = "CategoryCell"
 
+    private let placeholder = UIView()
     private let imageView = UIImageView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
@@ -25,13 +26,16 @@ final class CategoryCell: UICollectionViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
 
-        // 与时间流瓦片同一套焦点语言：交回系统，才有视差与高光。
+        // 封面底衬：与图片同圆角，只用来在加载中/透明角处显色，不构成第二层边框。
+        placeholder.layer.cornerRadius = TimelineCell.cornerRadius
+        placeholder.layer.cornerCurve = .continuous
+        placeholder.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(placeholder)
+
+        // 与时间流瓦片同一套焦点语言：单层图片，圆角烘焙进 alpha，交回系统。
         imageView.adjustsImageWhenAncestorFocused = true
         imageView.masksFocusEffectToContents = true
         imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = TimelineCell.cornerRadius
-        imageView.layer.cornerCurve = .continuous
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
 
@@ -46,6 +50,11 @@ final class CategoryCell: UICollectionViewCell {
         contentView.addSubview(subtitleLabel)
 
         NSLayoutConstraint.activate([
+            placeholder.topAnchor.constraint(equalTo: contentView.topAnchor),
+            placeholder.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            placeholder.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            placeholder.heightAnchor.constraint(equalTo: contentView.heightAnchor, multiplier: 0.72),
+
             imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
             imageView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
@@ -61,22 +70,29 @@ final class CategoryCell: UICollectionViewCell {
     func configure(item: CategoryItem) {
         currentURL = item.coverURL
 
+        // 底色只画在圆角底衬上；画在 imageView 上会从透明角露出来变成方块。
         let hue = abs(item.id.hashValue) % 12
-        imageView.backgroundColor = UIColor(hue: CGFloat(hue) / 12.0,
-                                             saturation: 0.28,
-                                             brightness: 0.34,
-                                             alpha: 1)
+        placeholder.backgroundColor = UIColor(hue: CGFloat(hue) / 12.0,
+                                              saturation: 0.28,
+                                              brightness: 0.34,
+                                              alpha: 1)
+        imageView.backgroundColor = .clear
 
         titleLabel.text = item.title
         subtitleLabel.text = item.subtitle
 
         if let url = item.coverURL {
             let maxPixel = ScreenMetrics.tileMaxPixel
-            if let hit = MediaLoader.shared.cachedImage(for: url, maxPixelSize: maxPixel) {
+            let radius = TimelineCell.cornerRadiusInPixels
+            if let hit = MediaLoader.shared.cachedImage(for: url,
+                                                        maxPixelSize: maxPixel,
+                                                        cornerRadius: radius) {
                 imageView.image = hit
             } else {
                 imageView.image = nil
-                MediaLoader.shared.load(url: url, maxPixelSize: maxPixel) { [weak self] image in
+                MediaLoader.shared.load(url: url,
+                                        maxPixelSize: maxPixel,
+                                        cornerRadius: radius) { [weak self] image in
                     guard let self, self.currentURL == url else { return }
                     self.imageView.image = image
                 }

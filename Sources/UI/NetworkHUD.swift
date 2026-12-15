@@ -1,0 +1,55 @@
+import UIKit
+
+/// 网络实测叠层（调试用）。
+///
+/// 存在理由：用户反馈「原图要等 5 秒」，而带宽实测是 40MB/s、内网往返 2ms，
+/// 光靠推理分不清是「文件太大」「服务端现生成」还是「请求走错地址」。
+/// 这里把一次详情请求的**主机、状态码、字节数、传输耗时、解码耗时**直接打在屏幕上，
+/// 一张截图就能定论，不用再猜。
+///
+/// 由 `AppConfig.Debug.networkHUD` 控制显隐，正式版关掉即可。
+final class NetworkHUD: UIView {
+
+    private let label = UILabel()
+
+    static func attachIfEnabled(to view: UIView) -> NetworkHUD? {
+        guard AppConfig.Debug.networkHUD else { return nil }
+        let hud = NetworkHUD()
+        hud.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(hud)
+        NSLayoutConstraint.activate([
+            hud.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -40),
+            hud.topAnchor.constraint(equalTo: view.topAnchor, constant: 40)
+        ])
+        return hud
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.black.withAlphaComponent(0.65)
+        layer.cornerRadius = 8
+        layer.cornerCurve = .continuous
+
+        label.font = .monospacedSystemFont(ofSize: 16, weight: .regular)
+        label.textColor = UIColor(white: 0.92, alpha: 1)
+        label.numberOfLines = 2
+        label.text = "等待详情请求…"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func show(_ metrics: ImageFetchMetrics) {
+        label.text = metrics.summary
+    }
+}
