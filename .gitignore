@@ -1,0 +1,4 @@
+# 生成的工程不要入库
+*.xcodeproj
+build/
+.DS_Store

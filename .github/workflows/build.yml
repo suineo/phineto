@@ -1,0 +1,55 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # macos-15 自带 Xcode 16（含 tvOS 18 SDK），编 deployment target 17.0 的 app 最稳。
+    # 想用 tvOS 26 SDK 就把下面这行换成 macos-26，并在下一步里确认 xcodebuild -showsdks 有 appletvos26。
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 打印工具链（失败时先看这里）
+        run: |
+          xcodebuild -version
+          echo "---- SDKs ----"
+          xcodebuild -showsdks || true
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 .xcodeproj
+        run: xcodegen generate
+
+      - name: 编译（不签名）
+        run: |
+          xcodebuild \
+            -project Phineto.xcodeproj \
+            -scheme Phineto \
+            -configuration Release \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            -archivePath build/Phineto.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: 打成 ipa（未签名，交给 atvloadly 重签）
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Phineto.xcarchive/Products/Applications/Phineto.app build/Payload/
+          cd build && zip -qry Phineto-unsigned.ipa Payload
+          ls -lh Phineto-unsigned.ipa
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Phineto-ipa
+          path: build/Phineto-unsigned.ipa
+          retention-days: 30

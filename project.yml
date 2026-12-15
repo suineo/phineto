@@ -1,0 +1,49 @@
+name: Phineto
+
+options:
+  bundleIdPrefix: com.suineo
+  createIntermediateGroups: true
+  deploymentTarget:
+    tvOS: "17.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # 3 = Apple TV（1=iPhone 2=iPad 3=AppleTV 4=Watch）
+    TARGETED_DEVICE_FAMILY: "3"
+
+targets:
+  Phineto:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.suineo.phineto
+        PRODUCT_NAME: Phineto
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # CI 里只验证「能不能编译」，不签名。装进电视时由 atvloadly 用免费 Apple ID 重签。
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        ENABLE_BITCODE: "NO"
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Phineto
+        CFBundleName: Phineto
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: false
+        UIRequiredDeviceCapabilities:
+          - arm64
+        # 实测结论（2026-12-15）：
+        #   https://suineo.fnos.net 用的是 Let's Encrypt 正规证书，验证直接通过，
+        #   走公网域名时这一整段其实可以不要。
+        #   只有走局域网 IP（https://192.168.x.x:5667，自签）时才需要放开，并且还要在
+        #   URLSessionDelegate 里处理 serverTrust 挑战。
+        #   侧载自用场景先全局放开，省掉一堆边缘情况。
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
