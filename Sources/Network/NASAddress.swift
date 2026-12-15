@@ -58,7 +58,16 @@ enum NASAddress {
     }
 
     /// `http(s)://host:port` 派生 HTTP API base URL。
+    /// - 注意：必须先 `normalize` 再 `URL(string:)`。
+    ///   直接 `URL(string: "192.168.31.228:5666")` 会解析失败（Scheme 不能以数字开头），
+    ///   返回 nil 后被上层静默兜底成公网域名 —— 真机上表现为「图片走了公网、37 秒才出」。
+    static func baseURL(from raw: String) -> URL? {
+        guard let normalized = normalize(raw) else { return nil }
+        return URL(string: normalized)
+    }
+
+    /// 兼容旧调用（内部同样走 normalize）。
     static func httpBaseURL(from httpURL: String) -> URL? {
-        URL(string: httpURL)
+        baseURL(from: httpURL)
     }
 }

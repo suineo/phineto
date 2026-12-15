@@ -128,6 +128,7 @@ final class DetailViewController: UIViewController {
                                 priority: .detail) { [weak self] image in
             guard let self, let image else { return }
             self.imageView.image = image
+            self.networkHUD?.showImageSize(image.size, viewSize: self.view.bounds.size)
         }
     }
 

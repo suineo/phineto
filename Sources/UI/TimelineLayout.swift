@@ -26,7 +26,7 @@ enum TimelineLayout {
         makeSections { section in
             let header = NSCollectionLayoutBoundarySupplementaryItem(
                 layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0),
-                                                   heightDimension: .absolute(58)),
+                                                   heightDimension: .absolute(44)),
                 elementKind: dayHeaderKind,
                 alignment: .top)
             // 官方（tvOS 13+）：pinToVisibleBounds = true 让日头钉在滚动可见边界，

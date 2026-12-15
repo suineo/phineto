@@ -11,6 +11,8 @@ import UIKit
 final class NetworkHUD: UIView {
 
     private let label = UILabel()
+    private var metricsLine = ""
+    private var sizeLine = ""
 
     static func attachIfEnabled(to view: UIView) -> NetworkHUD? {
         guard AppConfig.Debug.networkHUD else { return nil }
@@ -32,7 +34,7 @@ final class NetworkHUD: UIView {
 
         label.font = .monospacedSystemFont(ofSize: 16, weight: .regular)
         label.textColor = UIColor(white: 0.92, alpha: 1)
-        label.numberOfLines = 2
+        label.numberOfLines = 3
         label.text = "等待详情请求…"
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
@@ -50,6 +52,20 @@ final class NetworkHUD: UIView {
     }
 
     func show(_ metrics: ImageFetchMetrics) {
-        label.text = metrics.summary
+        metricsLine = metrics.summary
+        refresh()
+    }
+
+    /// 详情页专用：把「图片像素」和「视图尺寸」并排打出来。
+    /// 用来判断图是没 fit、还是视图本身比屏幕大（上一版只凭肉眼猜，没法定论）。
+    func showImageSize(_ imageSize: CGSize, viewSize: CGSize) {
+        sizeLine = String(format: "图片 %.0f×%.0f · 视图 %.0f×%.0f",
+                          imageSize.width, imageSize.height,
+                          viewSize.width, viewSize.height)
+        refresh()
+    }
+
+    private func refresh() {
+        label.text = [metricsLine, sizeLine].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

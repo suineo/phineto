@@ -9,10 +9,10 @@ import Foundation
 enum ImageURLBuilder {
 
     static var baseURL: URL? {
-        if let nas = SessionStore.shared.nasURL, !nas.isEmpty {
-            return NASAddress.httpBaseURL(from: nas)
-        }
-        return URL(string: AppConfig.baseURLString)
+        // 只认会话里的局域网地址；没有就返回 nil 让上层给占位，
+        // 不回落到公网域名（那会让原图走中继，几十秒才出）。
+        guard let nas = SessionStore.shared.nasURL, !nas.isEmpty else { return nil }
+        return NASAddress.baseURL(from: nas)
     }
 
     /// 图片缩略图 / 原图地址。uuid 缺失时返回 nil，由加载器给占位。

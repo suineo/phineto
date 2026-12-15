@@ -3,7 +3,9 @@ import UIKit
 /// 一次图片请求的实测数据，供 NetworkHUD 显示。
 /// 有它就能分清「服务端出图慢」「文件太大」「解码慢」三件事，不靠猜。
 struct ImageFetchMetrics {
-    let host: String
+    /// 完整来源：`http://192.168.31.228:5666`。只打 host 会看不出协议和端口，
+    /// 上一版就是因为这个把「走了公网」看漏了。
+    let origin: String
     let path: String
     let statusCode: Int
     let byteCount: Int
@@ -15,7 +17,7 @@ struct ImageFetchMetrics {
         let mb = Double(byteCount) / (1024 * 1024)
         let size = mb >= 1 ? String(format: "%.1fMB", mb) : "\(byteCount / 1024)KB"
         let src = hitDisk ? "磁盘命中" : "网络"
-        return "\(host) · \(statusCode) · \(size) · \(src) \(transferMs)ms · 解码 \(decodeMs)ms"
+        return "\(origin) · \(statusCode) · \(size) · \(src) \(transferMs)ms · 解码 \(decodeMs)ms"
     }
 }
 
@@ -210,7 +212,9 @@ final class MediaLoader {
 
     private func report(url: URL, status: Int, bytes: Int,
                         transferMs: Int, decodeMs: Int, hitDisk: Bool) {
-        let metrics = ImageFetchMetrics(host: url.host ?? "-",
+        var origin = (url.scheme ?? "") + "://" + (url.host ?? "-")
+        if let port = url.port { origin += ":\(port)" }
+        let metrics = ImageFetchMetrics(origin: origin,
                                         path: url.lastPathComponent,
                                         statusCode: status,
                                         byteCount: bytes,

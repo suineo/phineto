@@ -18,6 +18,10 @@ final class TimelineViewController: UIViewController {
     /// 聚焦后延迟预取详情图的待执行任务（连按方向键时不断取消重建）。
     private var focusPrefetch: DispatchWorkItem?
     private let emptyLabel = UILabel()
+    /// 顶部区域的显隐：往下滚时年份胶囊要让位，网格上移接管这块高度。
+    private var gridTopToYearBar: NSLayoutConstraint!
+    private var gridTopToTop: NSLayoutConstraint!
+    private var chromeVisible = true
 
     init(repository: LibraryRepository, scope: TimelineScope) {
         self.viewModel = TimelineViewModel(repository: repository, scope: scope)
@@ -95,18 +99,22 @@ final class TimelineViewController: UIViewController {
         collectionView.insetsLayoutMarginsFromSafeArea = false
         collectionView.layoutMargins = .zero
         collectionView.contentInset = .zero
-        // 焦点放大是系统在 cell 之外画的浮动层，collection view 自己裁边界就会
-        // 把最左列的左边两个圆角、最右列的右边两个圆角切掉（真机复现过）。
-        // 关闭裁剪比"往外扩 30pt 留白"更直接，两者同时存在也不冲突。
-        collectionView.clipsToBounds = false
+        // 必须裁剪：上一版关掉裁剪后，滚出视野的 cell 被复用（图已清空、只剩占位底色），
+        // 直接画到了年份条上面 —— 真机截图里那 4 条白色圆角条就是这么来的。
+        // 焦点放大的余量由「容器内缩 50 + section 左右 inset 30」这段出血提供，
+        // 横向 30pt、纵向 section top inset 30pt 都够，不需要关裁剪。
+        collectionView.clipsToBounds = true
+        gridContainer.clipsToBounds = true
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         gridContainer.addSubview(collectionView)
 
         let side = AppConfig.Grid.sideInset - TimelineLayout.focusBleed
+        gridTopToYearBar = gridContainer.topAnchor.constraint(equalTo: yearBar.bottomAnchor, constant: 16)
+        gridTopToTop = gridContainer.topAnchor.constraint(equalTo: view.topAnchor, constant: 24)
+        gridTopToYearBar.isActive = true
         NSLayoutConstraint.activate([
             gridContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
             gridContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -side),
-            gridContainer.topAnchor.constraint(equalTo: yearBar.bottomAnchor, constant: 16),
             gridContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             collectionView.leadingAnchor.constraint(equalTo: gridContainer.leadingAnchor),
@@ -128,6 +136,43 @@ final class TimelineViewController: UIViewController {
             collectionView.contentOffset.x = 0
         }
         refreshGeometryHUD()
+    }
+
+    /// 年份胶囊跟着滚动消失/回来，网格同步收回/让出这块高度。
+    /// tvOS 上滚动由焦点驱动，`contentOffset.y` 就是"离顶部多远"的可靠读数。
+    private func updateChrome(for offsetY: CGFloat) {
+        let shouldShow: Bool
+        if chromeVisible {
+            shouldShow = offsetY <= 56
+        } else {
+            shouldShow = offsetY <= 12
+        }
+        guard shouldShow != chromeVisible else { return }
+        chromeVisible = shouldShow
+
+        gridTopToYearBar.isActive = false
+        gridTopToTop.isActive = false
+        (shouldShow ? gridTopToYearBar : gridTopToTop).isActive = true
+
+        if shouldShow {
+            yearBar.isHidden = false
+            titleLabel.isHidden = false
+            yearBar.isUserInteractionEnabled = true
+        }
+        UIView.animate(withDuration: 0.28,
+                       delay: 0,
+                       options: [.curveEaseInOut, .beginFromCurrentState]) {
+            self.yearBar.alpha = shouldShow ? 1 : 0
+            self.titleLabel.alpha = shouldShow ? 1 : 0
+            self.yearBar.transform = shouldShow ? .identity : CGAffineTransform(translationX: 0, y: -18)
+            self.titleLabel.transform = shouldShow ? .identity : CGAffineTransform(translationX: 0, y: -18)
+            self.view.layoutIfNeeded()
+        } completion: { _ in
+            guard !self.chromeVisible else { return }
+            self.yearBar.isHidden = true
+            self.titleLabel.isHidden = true
+            self.yearBar.isUserInteractionEnabled = false
+        }
     }
 
     private func refreshGeometryHUD() {
@@ -225,6 +270,11 @@ extension TimelineViewController: UICollectionViewDataSource {
 // MARK: - 代理
 
 extension TimelineViewController: UICollectionViewDelegate {
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === collectionView else { return }
+        updateChrome(for: scrollView.contentOffset.y)
+    }
 
     func collectionView(_ collectionView: UICollectionView,
                         didSelectItemAt indexPath: IndexPath) {
