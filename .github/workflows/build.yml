@@ -27,6 +27,22 @@ jobs:
       - name: 列出可用 Xcode
         run: ls /Applications | grep -i xcode || true
 
+      # 目标：用 tvOS 26 SDK 编译。
+      # 依据（Apple 官方文档）：UIGlassEffect 的可用性是 tvOS 26.0+，
+      # 没有 26 SDK 连符号都不存在，写 #available 也编译不过。
+      # 同时系统控件（UISegmentedControl / UIButton）在 26 SDK 下会自动获得
+      # Liquid Glass 材质 —— 这是"官方样式"的唯一来路，自绘 rgba 做不到。
+      - name: 切到 Xcode 26（拿 tvOS 26 SDK）
+        run: |
+          for v in 26.2 26.1 26.0 26.3; do
+            if [ -d "/Applications/Xcode_${v}.app" ]; then
+              sudo xcode-select -s "/Applications/Xcode_${v}.app"
+              echo "selected Xcode_${v}"
+              break
+            fi
+          done
+          xcodebuild -version
+
       - name: 安装 XcodeGen
         run: brew install xcodegen
 

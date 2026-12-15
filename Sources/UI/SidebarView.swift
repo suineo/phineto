@@ -18,7 +18,17 @@ final class SidebarView: UIView {
     /// 必须在最深层（聚焦视图）消费按键，才能保证事件不再冒泡到系统触发退到主页。
     var onMenuPressed: (() -> Void)?
 
-    private let blurEffectView = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    /// 侧栏材质：tvOS 26 起用官方 Liquid Glass，更早的系统退回系统模糊。
+    /// 官方文档：`UIGlassEffect` 可用性 tvOS 26.0+，`Style` 只有 `.clear` / `.regular`。
+    /// 自绘半透明白/描边这种"仿玻璃"从这里开始不再使用。
+    private static func sidebarMaterial() -> UIVisualEffect {
+        if #available(tvOS 26.0, *) {
+            return UIGlassEffect(style: .regular)
+        }
+        return UIBlurEffect(style: .dark)
+    }
+
+    private lazy var blurEffectView = UIVisualEffectView(effect: Self.sidebarMaterial())
     private let stackView = UIStackView()
     private var rows: [SidebarRow] = []
 
