@@ -69,13 +69,13 @@ private extension LibraryRepository {
             guard comp.year == targetYear else { continue }
 
             var items: [MediaItem] = []
+            let dateStr = NASDateFormatter.server.string(from: date)
+            let dateKey = NASDateFormatter.dayKey(from: date)
             let count = 2 + Int.random(in: 0...2)
             for _ in 0..<count {
                 itemSeq += 1
                 let isVideo = Int.random(in: 0...4) == 0
                 let loc = locations.randomElement() ?? ""
-                let dateStr = NASDateFormatter.server.string(from: date)
-                let dateKey = NASDateFormatter.dayKey(from: date)
                 let fileName = isVideo ? "video_\(itemSeq).mp4" : "IMG_\(itemSeq).jpg"
 
                 items.append(MediaItem(

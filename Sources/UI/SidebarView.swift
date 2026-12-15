@@ -12,9 +12,9 @@ protocol SidebarViewDelegate: AnyObject {
 /// 所以材质用系统 `UIVisualEffectView`，焦点交给系统，只自绘行布局。
 final class SidebarView: UIView {
 
-    weak var delegate: SidebarViewDelegate
+    weak var delegate: SidebarViewDelegate?
 
-    private let blurEffectView = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+    private let blurEffectView = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
     private let stackView = UIStackView()
     private var rows: [SidebarRow] = []
 
@@ -83,7 +83,7 @@ final class SidebarRow: UIButton {
     var onSelect: (() -> Void)?
 
     private let iconView = UIImageView()
-    private let titleLabel = UILabel()
+    private let textLabel = UILabel()
 
     init(entry: SidebarEntry) {
         self.entry = entry
@@ -96,7 +96,6 @@ final class SidebarRow: UIButton {
     }
 
     private func setup() {
-        isFocusable = true
         backgroundColor = .clear
 
         let config = UIImage.SymbolConfiguration(textStyle: .title2)
@@ -105,24 +104,27 @@ final class SidebarRow: UIButton {
         iconView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(iconView)
 
-        titleLabel.text = entry.title
-        titleLabel.font = .systemFont(ofSize: 26, weight: .medium)
-        titleLabel.textColor = .label
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(titleLabel)
+        textLabel.text = entry.title
+        textLabel.font = .systemFont(ofSize: 26, weight: .medium)
+        textLabel.textColor = .label
+        textLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(textLabel)
 
         NSLayoutConstraint.activate([
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
             iconView.widthAnchor.constraint(equalToConstant: 32),
             iconView.heightAnchor.constraint(equalToConstant: 32),
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 16),
-            titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+            textLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 16),
+            textLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            textLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
 
         addTarget(self, action: #selector(handleSelect), for: .primaryActionTriggered)
     }
+
+    /// tvOS 焦点：用 canBecomeFocused 声明可聚焦（tvOS 无 isFocusable 属性）。
+    override var canBecomeFocused: Bool { true }
 
     @objc private func handleSelect() {
         onSelect?()

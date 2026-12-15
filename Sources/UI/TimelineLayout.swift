@@ -8,29 +8,28 @@ enum TimelineLayout {
 
     /// 标准 4 列瓦片网格。
     static func makeGridLayout() -> UICollectionViewCompositionalLayout {
-        let grid = AppConfig.Grid
+        typealias Grid = AppConfig.Grid
 
         let itemSize = NSCollectionLayoutSize(
-            widthDimension: .absolute(grid.tileWidth),
-            heightDimension: .absolute(grid.tileHeight))
+            widthDimension: .absolute(Grid.tileWidth),
+            heightDimension: .absolute(Grid.tileHeight))
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
 
+        let groupWidth = Grid.tileWidth * CGFloat(Grid.columns)
+            + Grid.horizontalSpacing * CGFloat(Grid.columns - 1)
         let groupSize = NSCollectionLayoutSize(
-            widthDimension: .absolute(grid.tileWidth * CGFloat(grid.columns)
-                                      + grid.horizontalSpacing * CGFloat(grid.columns - 1)),
-            heightDimension: .absolute(grid.tileHeight))
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize,
-                                                      subitem: item,
-                                                      count: grid.columns)
-        group.interItemSpacing = .fixed(grid.horizontalSpacing)
+            widthDimension: .absolute(groupWidth),
+            heightDimension: .absolute(Grid.tileHeight))
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
+        group.interItemSpacing = .fixed(Grid.horizontalSpacing)
 
         let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = grid.verticalSpacing
+        section.interGroupSpacing = Grid.verticalSpacing
         section.contentInsets = NSDirectionalEdgeInsets(
-            top: grid.topInset,
-            leading: grid.sideInset,
-            bottom: grid.bottomInset,
-            trailing: grid.sideInset)
+            top: Grid.topInset,
+            leading: Grid.sideInset,
+            bottom: Grid.bottomInset,
+            trailing: Grid.sideInset)
 
         return UICollectionViewCompositionalLayout(section: section)
     }

@@ -78,7 +78,7 @@ final class TimelineCell: UICollectionViewCell {
 
     private static func formatDuration(_ sec: Int) -> String {
         guard sec > 0 else { return "0:00" }
-        String(format: "%d:%02d", sec / 60, sec % 60)
+        return String(format: "%d:%02d", sec / 60, sec % 60)
     }
 
     override func prepareForReuse() {
