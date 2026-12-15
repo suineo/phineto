@@ -27,19 +27,7 @@ enum AppConfig {
         static let geometryHUD = false
     }
 
-    // MARK: - 媒体解码
-
-    /// 解码像素上限（ImageIO 降采样目标）。
-    /// tvOS 逻辑坐标 1920×1080，面板是 4K：瓦片按 2 倍像素解，详情按 4K 给足。
-    enum Media {
-        /// 瓦片：410pt 宽按 2 倍像素解，画质够、内存省。
-        static let tileMaxPixel: CGFloat = 820
-        /// 详情大图解码上限。**按屏幕逻辑像素解，不按 4K 解**：
-        /// tvOS 的 UIKit 画布恒为 1920×1080（scale=1.0），4K 输出由系统上采样；
-        /// 解到 3840 只是把像素数翻 4 倍、解码耗时翻倍，屏幕上一点看不出区别。
-        /// 画质来源仍然是 o 档原图（色彩、细节不被压缩），只是不多解用不上的像素。
-        static let detailMaxPixel: CGFloat = 1920
-    }
+    // 解码尺寸不在这里定：由 ScreenMetrics 按「屏幕 pt × scale」计算（4K 电视 scale=2）。
 
     // MARK: - 时间流网格（HIG 四列）
 

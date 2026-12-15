@@ -25,11 +25,12 @@ final class CategoryCell: UICollectionViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
 
-        // 与时间流瓦片同一套焦点语言：整块缩放，圆角跟着一起变。
-        imageView.adjustsImageWhenAncestorFocused = false
+        // 与时间流瓦片同一套焦点语言：交回系统，才有视差与高光。
+        imageView.adjustsImageWhenAncestorFocused = true
+        imageView.masksFocusEffectToContents = true
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = 12
+        imageView.layer.cornerRadius = TimelineCell.cornerRadius
         imageView.layer.cornerCurve = .continuous
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
@@ -70,7 +71,7 @@ final class CategoryCell: UICollectionViewCell {
         subtitleLabel.text = item.subtitle
 
         if let url = item.coverURL {
-            let maxPixel = AppConfig.Media.tileMaxPixel
+            let maxPixel = ScreenMetrics.tileMaxPixel
             if let hit = MediaLoader.shared.cachedImage(for: url, maxPixelSize: maxPixel) {
                 imageView.image = hit
             } else {
@@ -85,28 +86,11 @@ final class CategoryCell: UICollectionViewCell {
         }
     }
 
-    // MARK: - 焦点
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext,
-                                 with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-
-        let focused = (context.nextFocusedView === self || context.nextFocusedView === contentView)
-        coordinator.addCoordinatedAnimations({
-            self.imageView.transform = focused
-                ? CGAffineTransform(scaleX: 1.06, y: 1.06)
-                : .identity
-        }, completion: nil)
-        layer.zPosition = focused ? 10 : 0
-    }
-
     override func prepareForReuse() {
         super.prepareForReuse()
         imageView.image = nil
-        imageView.transform = .identity
         titleLabel.text = nil
         subtitleLabel.text = nil
         currentURL = nil
-        layer.zPosition = 0
     }
 }

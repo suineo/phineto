@@ -93,7 +93,7 @@ final class DetailViewController: UIViewController {
         // 没有预取（打开瞬间才开始下载）。三条都在这版处理掉了。
         if let thumb = item.thumbnailURL {
             MediaLoader.shared.load(url: thumb,
-                                    maxPixelSize: AppConfig.Media.tileMaxPixel) { [weak self] image in
+                                    maxPixelSize: ScreenMetrics.tileMaxPixel) { [weak self] image in
                 guard let self, self.imageView.image == nil, let image else { return }
                 self.imageView.image = image
             }
@@ -101,7 +101,7 @@ final class DetailViewController: UIViewController {
 
         if let medium = item.thumbnailURL {
             MediaLoader.shared.load(url: medium,
-                                    maxPixelSize: AppConfig.Media.detailMaxPixel) { [weak self] image in
+                                    maxPixelSize: ScreenMetrics.detailMaxPixel) { [weak self] image in
                 guard let self, let image else { return }
                 // m 档到了就换掉模糊的瓦片图；之后 o 档到了再覆盖一次。
                 if self.imageView.image?.size.width ?? 0 < image.size.width {
@@ -112,7 +112,7 @@ final class DetailViewController: UIViewController {
 
         guard let original = item.mediaURL else { return }
         MediaLoader.shared.load(url: original,
-                                maxPixelSize: AppConfig.Media.detailMaxPixel) { [weak self] image in
+                                maxPixelSize: ScreenMetrics.detailMaxPixel) { [weak self] image in
             guard let self, let image else { return }
             self.imageView.image = image
         }

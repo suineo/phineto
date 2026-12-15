@@ -98,7 +98,7 @@ final class TimelineViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         gridContainer.addSubview(collectionView)
 
-        let side = AppConfig.Grid.sideInset
+        let side = AppConfig.Grid.sideInset - TimelineLayout.focusBleed
         NSLayoutConstraint.activate([
             gridContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
             gridContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -side),
@@ -240,9 +240,9 @@ extension TimelineViewController: UICollectionViewDelegate {
         let work = DispatchWorkItem { [weak self] in
             guard self != nil else { return }
             MediaLoader.shared.preload(url: item.thumbnailURL,
-                                       maxPixelSize: AppConfig.Media.detailMaxPixel)
+                                       maxPixelSize: ScreenMetrics.detailMaxPixel)
             MediaLoader.shared.preload(url: item.mediaURL,
-                                       maxPixelSize: AppConfig.Media.detailMaxPixel)
+                                       maxPixelSize: ScreenMetrics.detailMaxPixel)
         }
         focusPrefetch = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -258,7 +258,7 @@ extension TimelineViewController: UICollectionViewDataSourcePrefetching {
         for indexPath in indexPaths {
             guard let item = viewModel.item(at: indexPath) else { continue }
             MediaLoader.shared.preload(url: item.thumbnailURL,
-                                        maxPixelSize: AppConfig.Media.tileMaxPixel)
+                                        maxPixelSize: ScreenMetrics.tileMaxPixel)
         }
     }
 

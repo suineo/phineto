@@ -36,7 +36,8 @@ final class TimelineViewModel {
     /// 且 tvOS 的 UISegmentedControl 并未强制 7 段，故按 9 年给。
     var availableYears: [Int] {
         let current = Calendar.current.component(.year, from: Date())
-        return Array((current - 8)...current)
+        // 倒序：最新年份在最左（2026 … 2018），符合"当下优先"的阅读顺序。
+        return Array(stride(from: current, through: current - 8, by: -1))
     }
 
     // MARK: - 加载

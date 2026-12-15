@@ -14,6 +14,13 @@ enum TimelineLayout {
 
     static let dayHeaderKind = "timeline-day-header"
 
+    /// 焦点放大的溢出留白（pt）。
+    /// 系统焦点效果会让瓦片向外扩约 5%~10%，如果 collection view 的边界刚好贴着
+    /// 80pt 页边距，最左/最右列的放大就会被裁掉两个圆角（真机已复现）。
+    /// 解决办法：网格容器向内缩 80-30=50，section 再补回 30 —— 视觉边距仍是 80，
+    /// 但裁剪边界外扩了 30pt，放大不再被切。
+    static let focusBleed: CGFloat = 30
+
     /// 时间流：按日分段的 4 列瓦片网格。
     static func makeTimelineLayout() -> UICollectionViewCompositionalLayout {
         makeSections { section in
@@ -25,9 +32,9 @@ enum TimelineLayout {
             section.boundarySupplementaryItems = [header]
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 30,
-                leading: 0,
+                leading: focusBleed,
                 bottom: 10,
-                trailing: 0)
+                trailing: focusBleed)
             section.supplementariesFollowContentInsets = false
         }
     }
@@ -37,9 +44,9 @@ enum TimelineLayout {
         makeSections { section in
             section.contentInsets = NSDirectionalEdgeInsets(
                 top: 20,
-                leading: 0,
+                leading: focusBleed,
                 bottom: AppConfig.Grid.bottomInset,
-                trailing: 0)
+                trailing: focusBleed)
         }
     }
 

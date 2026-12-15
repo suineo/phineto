@@ -52,9 +52,10 @@ final class CategoryGridViewController: UIViewController {
         view.addSubview(gridContainer)
         gridContainer.addSubview(collectionView)
 
-        let side = AppConfig.Grid.sideInset
+        let side = AppConfig.Grid.sideInset - TimelineLayout.focusBleed
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),
+            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor,
+                                                constant: AppConfig.Grid.sideInset),
             titleLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: AppConfig.Grid.topInset),
 
             gridContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: side),

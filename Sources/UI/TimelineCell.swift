@@ -1,16 +1,22 @@
 import UIKit
 
-/// 时间流瓦片：圆角卡片 + 缩略图 + 视频时长 / 实况角标。
+/// 时间流瓦片：圆角矩形 + 缩略图 + 视频时长 / 实况角标。
 ///
-/// 焦点视觉改为**整块缩放**（对齐 B 站 Apple TV 客户端的观感）：
-/// 系统的 `adjustsImageWhenAncestorFocused` 只放大 image view 的帧，
-/// 圆角边框、角标都不跟着动，看起来像"图片在框里涨、框不动"。
-/// 所以这里关掉系统效果，自己缩放整张卡（圆角、角标、阴影一起变）。
+/// 焦点视觉**交回系统**（这是上一版的错误修正）：
+///   - 自己写 `transform = 1.06` 虽然能让"框"跟着放大，但同时把系统焦点效果
+///     （视差晃动、玻璃高光、Liquid Glass 光泽）全丢了 —— 遥控器触摸板怎么晃都不动。
+///   - 改成 `adjustsImageWhenAncestorFocused = true` 后，系统负责放大 + 视差 + 高光；
+///     瓦片本身就是这张图（没有额外的"框"），所以视觉上仍然是整块在放大。
+///   - `masksFocusEffectToContents = true` 让高光被圆角裁住，不会溢出成方块。
+///
+/// 圆角取 16pt（continuous）。Apple HIG 没有给照片瓦片的固定圆角数值，
+/// 只规定网格尺寸/间距/安全区；参考 Apple TV app 与 B 站客户端的观感取 16pt。
 final class TimelineCell: UICollectionViewCell {
 
     static let reuseID = "TimelineCell"
 
-    private let card = UIView()
+    static let cornerRadius: CGFloat = 16
+
     private let imageView = UIImageView()
     private let badge = UILabel()
     private var currentURL: URL?
@@ -30,22 +36,15 @@ final class TimelineCell: UICollectionViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
 
-        // 卡片：圆角 + 裁剪，图片和角标都放进去，缩放时一起动。
-        card.layer.cornerRadius = 12
-        card.layer.cornerCurve = .continuous
-        card.clipsToBounds = true
-        card.layer.shadowColor = UIColor.black.cgColor
-        card.layer.shadowRadius = 24
-        card.layer.shadowOffset = CGSize(width: 0, height: 12)
-        card.layer.shadowOpacity = 0
-        card.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(card)
-
-        imageView.adjustsImageWhenAncestorFocused = false
+        // 系统焦点效果的总开关：放大、视差、光泽都由它驱动。
+        imageView.adjustsImageWhenAncestorFocused = true
+        imageView.masksFocusEffectToContents = true
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
+        imageView.layer.cornerRadius = Self.cornerRadius
+        imageView.layer.cornerCurve = .continuous
         imageView.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(imageView)
+        contentView.addSubview(imageView)
 
         badge.font = .systemFont(ofSize: 18, weight: .medium)
         badge.textColor = .white
@@ -54,21 +53,18 @@ final class TimelineCell: UICollectionViewCell {
         badge.layer.cornerCurve = .continuous
         badge.clipsToBounds = true
         badge.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(badge)
+        // 官方文档：overlayContentView 会跟随 imageView 一起获得浮动/视差效果，
+        // 角标放这里才会跟着一起动（放 contentView 里会脱层）。
+        imageView.overlayContentView.addSubview(badge)
 
         NSLayoutConstraint.activate([
-            card.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            card.topAnchor.constraint(equalTo: contentView.topAnchor),
-            card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            imageView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
 
-            imageView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            imageView.topAnchor.constraint(equalTo: card.topAnchor),
-            imageView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-
-            badge.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            badge.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12)
+            badge.trailingAnchor.constraint(equalTo: imageView.overlayContentView.trailingAnchor, constant: -12),
+            badge.bottomAnchor.constraint(equalTo: imageView.overlayContentView.bottomAnchor, constant: -12)
         ])
     }
 
@@ -83,7 +79,7 @@ final class TimelineCell: UICollectionViewCell {
 
         if let url = item.thumbnailURL {
             // 按瓦片目标像素降采样解码，不把 1707px 的 m 档整张解进内存。
-            let maxPixel = AppConfig.Media.tileMaxPixel
+            let maxPixel = ScreenMetrics.tileMaxPixel
             if let hit = MediaLoader.shared.cachedImage(for: url, maxPixelSize: maxPixel) {
                 imageView.image = hit
             } else {
@@ -108,24 +104,6 @@ final class TimelineCell: UICollectionViewCell {
         }
     }
 
-    // MARK: - 焦点
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext,
-                                 with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-
-        let focused = (context.nextFocusedView === self || context.nextFocusedView === contentView)
-        coordinator.addCoordinatedAnimations({
-            self.card.transform = focused
-                ? CGAffineTransform(scaleX: 1.06, y: 1.06)
-                : .identity
-            self.card.layer.shadowOpacity = focused ? 0.45 : 0
-        }, completion: nil)
-
-        // 放大的瓦片要压在邻居之上，否则会被后绘制的邻居盖住一半。
-        layer.zPosition = focused ? 10 : 0
-    }
-
     private static func formatDuration(_ sec: Int) -> String {
         guard sec > 0 else { return "0:00" }
         return String(format: "%d:%02d", sec / 60, sec % 60)
@@ -136,8 +114,5 @@ final class TimelineCell: UICollectionViewCell {
         imageView.image = nil
         badge.isHidden = true
         currentURL = nil
-        card.transform = .identity
-        card.layer.shadowOpacity = 0
-        layer.zPosition = 0
     }
 }
