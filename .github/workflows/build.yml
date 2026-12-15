@@ -13,9 +13,9 @@ on:
 # 反而比不做并发控制更慢。要省排队就用 workflow_dispatch 手动触发。
 jobs:
   build:
-    # macos-15 是最新镜像，容量最少、队列最长；macos-14 同样带 Xcode 16.x，
-    # 能编 tvOS 17 target。若 macos-14 也开始久等，换回 macos-15 再对比。
-    runs-on: macos-14
+    # 必须用 macos-15：2026-12-15 实测改成 macos-14 后作业一直拿不到 runner，
+    # 几十秒后自动 cancelled（三次复现），说明该镜像对本仓库不可调度。
+    runs-on: macos-15
     timeout-minutes: 40
 
     steps:
