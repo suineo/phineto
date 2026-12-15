@@ -24,7 +24,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.suineo.phineto
         PRODUCT_NAME: Phineto
-        MARKETING_VERSION: "0.5.0"
+        MARKETING_VERSION: "0.6.0"
         CURRENT_PROJECT_VERSION: "1"
         # CI 里只验证「能不能编译」，不签名。装进电视时由 atvloadly 用免费 Apple ID 重签。
         CODE_SIGNING_ALLOWED: "NO"
