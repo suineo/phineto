@@ -89,14 +89,17 @@ final class TimelineCell: UICollectionViewCell {
         if let url = item.thumbnailURL {
             let maxPixel = ScreenMetrics.tileMaxPixel
             let radius = Self.cornerRadiusInPixels
+            let aspect = AppConfig.Grid.tileAspect
             if let hit = MediaLoader.shared.cachedImage(for: url,
                                                         maxPixelSize: maxPixel,
+                                                        aspect: aspect,
                                                         cornerRadius: radius) {
                 imageView.image = hit
             } else {
                 imageView.image = nil
                 MediaLoader.shared.load(url: url,
                                         maxPixelSize: maxPixel,
+                                        aspect: aspect,
                                         cornerRadius: radius) { [weak self] image in
                     guard let self, self.currentURL == url else { return }
                     self.imageView.image = image

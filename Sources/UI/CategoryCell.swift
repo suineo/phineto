@@ -53,12 +53,12 @@ final class CategoryCell: UICollectionViewCell {
             placeholder.topAnchor.constraint(equalTo: contentView.topAnchor),
             placeholder.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             placeholder.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            placeholder.heightAnchor.constraint(equalTo: contentView.heightAnchor, multiplier: 0.72),
+            placeholder.heightAnchor.constraint(equalTo: placeholder.widthAnchor, multiplier: 1 / AppConfig.Grid.tileAspect),
 
             imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
             imageView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            imageView.heightAnchor.constraint(equalTo: contentView.heightAnchor, multiplier: 0.72),
+            imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor, multiplier: 1 / AppConfig.Grid.tileAspect),
 
             titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 4),
             titleLabel.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: 10),
@@ -84,14 +84,17 @@ final class CategoryCell: UICollectionViewCell {
         if let url = item.coverURL {
             let maxPixel = ScreenMetrics.tileMaxPixel
             let radius = TimelineCell.cornerRadiusInPixels
+            let aspect = AppConfig.Grid.tileAspect
             if let hit = MediaLoader.shared.cachedImage(for: url,
                                                         maxPixelSize: maxPixel,
+                                                        aspect: aspect,
                                                         cornerRadius: radius) {
                 imageView.image = hit
             } else {
                 imageView.image = nil
                 MediaLoader.shared.load(url: url,
                                         maxPixelSize: maxPixel,
+                                        aspect: aspect,
                                         cornerRadius: radius) { [weak self] image in
                     guard let self, self.currentURL == url else { return }
                     self.imageView.image = image

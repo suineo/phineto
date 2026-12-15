@@ -263,6 +263,7 @@ extension TimelineViewController: UICollectionViewDataSourcePrefetching {
             guard let item = viewModel.item(at: indexPath) else { continue }
             MediaLoader.shared.preload(url: item.thumbnailURL,
                                         maxPixelSize: ScreenMetrics.tileMaxPixel,
+                                        aspect: AppConfig.Grid.tileAspect,
                                         cornerRadius: TimelineCell.cornerRadiusInPixels)
         }
     }

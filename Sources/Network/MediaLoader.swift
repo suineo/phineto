@@ -96,8 +96,11 @@ final class MediaLoader {
         return req
     }
 
-    private static func cacheKey(url: URL, maxPixelSize: CGFloat, cornerRadius: CGFloat = 0) -> String {
-        "\(url.absoluteString)#\(Int(maxPixelSize))#\(Int(cornerRadius))"
+    private static func cacheKey(url: URL,
+                                 maxPixelSize: CGFloat,
+                                 aspect: CGFloat = 0,
+                                 cornerRadius: CGFloat = 0) -> String {
+        "\(url.absoluteString)#\(Int(maxPixelSize))#\(Int(aspect * 100))#\(Int(cornerRadius))"
     }
 
     private static func cost(of image: UIImage) -> Int {
@@ -110,9 +113,12 @@ final class MediaLoader {
     /// 加载一张图。命中内存/磁盘都会立刻回调，不阻塞主线程。
     /// - Parameters:
     ///   - maxPixelSize: 最长边像素上限；传 0 表示按原始尺寸解码。
+    ///   - aspect: 目标宽高比（宽/高），>0 时解码阶段就中心裁好，
+    ///     避免 `scaleAspectFill` 把烘焙好的圆角裁掉。
     ///   - cornerRadius: 圆角半径（像素），>0 时烘焙进 alpha（见 ImageDownsampler）。
     func load(url: URL?,
               maxPixelSize: CGFloat = 0,
+              aspect: CGFloat = 0,
               cornerRadius: CGFloat = 0,
               priority: Priority = .grid,
               completion: @escaping (UIImage?) -> Void) {
@@ -121,7 +127,8 @@ final class MediaLoader {
             return
         }
 
-        let key = Self.cacheKey(url: url, maxPixelSize: maxPixelSize, cornerRadius: cornerRadius)
+        let key = Self.cacheKey(url: url, maxPixelSize: maxPixelSize,
+                                aspect: aspect, cornerRadius: cornerRadius)
         if let hit = cache.object(forKey: key as NSString) {
             DispatchQueue.main.async { completion(hit) }
             return
@@ -147,6 +154,7 @@ final class MediaLoader {
                 let decodeStart = CFAbsoluteTimeGetCurrent()
                 if let image = ImageDownsampler.downsample(data: data,
                                                           maxPixelSize: maxPixelSize,
+                                                          aspect: aspect,
                                                           cornerRadius: cornerRadius) {
                     let decodeMs = Int((CFAbsoluteTimeGetCurrent() - decodeStart) * 1000)
                     self.cache.setObject(image, forKey: key as NSString, cost: Self.cost(of: image))
@@ -157,7 +165,8 @@ final class MediaLoader {
                 }
             }
             self.fetchRemotely(url: url, key: key, diskKey: diskKey,
-                               maxPixelSize: maxPixelSize, cornerRadius: cornerRadius,
+                               maxPixelSize: maxPixelSize, aspect: aspect,
+                               cornerRadius: cornerRadius,
                                priority: priority)
         }
     }
@@ -166,6 +175,7 @@ final class MediaLoader {
                                key: String,
                                diskKey: String,
                                maxPixelSize: CGFloat,
+                               aspect: CGFloat,
                                cornerRadius: CGFloat,
                                priority: Priority) {
         let start = CFAbsoluteTimeGetCurrent()
@@ -185,6 +195,7 @@ final class MediaLoader {
             let decodeStart = CFAbsoluteTimeGetCurrent()
             let image = ImageDownsampler.downsample(data: data,
                                                     maxPixelSize: maxPixelSize,
+                                                    aspect: aspect,
                                                     cornerRadius: cornerRadius)
             let decodeMs = Int((CFAbsoluteTimeGetCurrent() - decodeStart) * 1000)
             if let image {
@@ -224,8 +235,9 @@ final class MediaLoader {
     }
 
     /// 只预热，不回调。列表预取用（瓦片尺寸，需要位图）。
-    func preload(url: URL?, maxPixelSize: CGFloat, cornerRadius: CGFloat = 0) {
-        load(url: url, maxPixelSize: maxPixelSize, cornerRadius: cornerRadius) { _ in }
+    func preload(url: URL?, maxPixelSize: CGFloat, aspect: CGFloat = 0, cornerRadius: CGFloat = 0) {
+        load(url: url, maxPixelSize: maxPixelSize, aspect: aspect,
+             cornerRadius: cornerRadius) { _ in }
     }
 
     /// 只把字节拉进磁盘，不解码。
@@ -262,9 +274,13 @@ final class MediaLoader {
     // MARK: - 缓存管理
 
     /// 同步取内存缓存（cell 复用回显用）。
-    func cachedImage(for url: URL?, maxPixelSize: CGFloat = 0, cornerRadius: CGFloat = 0) -> UIImage? {
+    func cachedImage(for url: URL?,
+                     maxPixelSize: CGFloat = 0,
+                     aspect: CGFloat = 0,
+                     cornerRadius: CGFloat = 0) -> UIImage? {
         guard let url else { return nil }
-        let key = Self.cacheKey(url: url, maxPixelSize: maxPixelSize, cornerRadius: cornerRadius)
+        let key = Self.cacheKey(url: url, maxPixelSize: maxPixelSize,
+                                aspect: aspect, cornerRadius: cornerRadius)
         return cache.object(forKey: key as NSString)
     }
 

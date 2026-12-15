@@ -39,6 +39,8 @@ enum AppConfig {
         static let columns: Int = 4
         static let tileWidth: CGFloat = 410
         static let tileHeight: CGFloat = 231 // 16:9，410 * 9/16 ≈ 230.6
+        /// 瓦片宽高比。解码时按它中心裁切，圆角才不会被 scaleAspectFill 裁掉。
+        static let tileAspect: CGFloat = tileWidth / tileHeight
         static let horizontalSpacing: CGFloat = 40
         /// 同一天内相邻瓦片的垂直间距。
         static let verticalSpacing: CGFloat = 40
