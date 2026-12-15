@@ -15,6 +15,8 @@ final class TimelineViewController: UIViewController {
     private var collectionView: UICollectionView!
     private let gridContainer = UIView()
     private var geometryHUD: DebugGeometryHUD?
+    /// 聚焦后延迟预取详情图的待执行任务（连按方向键时不断取消重建）。
+    private var focusPrefetch: DispatchWorkItem?
     private let emptyLabel = UILabel()
 
     init(repository: LibraryRepository, scope: TimelineScope) {
@@ -65,8 +67,8 @@ final class TimelineViewController: UIViewController {
                                                 constant: AppConfig.Grid.sideInset),
             titleLabel.centerYAnchor.constraint(equalTo: yearBar.centerYAnchor),
 
-            yearBar.trailingAnchor.constraint(equalTo: view.trailingAnchor,
-                                              constant: -AppConfig.Grid.sideInset),
+            // 年份胶囊居中（对齐参考客户端的长条胶囊观感），不再贴右边。
+            yearBar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             yearBar.topAnchor.constraint(equalTo: view.topAnchor,
                                          constant: AppConfig.Grid.topInset)
         ])
@@ -224,6 +226,26 @@ extension TimelineViewController: UICollectionViewDelegate {
                         didSelectItemAt indexPath: IndexPath) {
         guard let item = viewModel.item(at: indexPath) else { return }
         onOpenDetail?(item)
+    }
+
+    /// 焦点在某个瓦片上停留 350ms，就当作"马上要打开它"，
+    /// 把 m 档和 o 档都预热进磁盘/内存 —— 这是"进大图要等"最关键的一刀。
+    func collectionView(_ collectionView: UICollectionView,
+                        didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
+                        with coordinator: UIFocusAnimationCoordinator) {
+        guard let indexPath = context.nextFocusedIndexPath,
+              let item = viewModel.item(at: indexPath) else { return }
+
+        focusPrefetch?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard self != nil else { return }
+            MediaLoader.shared.preload(url: item.thumbnailURL,
+                                       maxPixelSize: AppConfig.Media.detailMaxPixel)
+            MediaLoader.shared.preload(url: item.mediaURL,
+                                       maxPixelSize: AppConfig.Media.detailMaxPixel)
+        }
+        focusPrefetch = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 }
 

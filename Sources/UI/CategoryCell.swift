@@ -20,15 +20,19 @@ final class CategoryCell: UICollectionViewCell {
     }
 
     private func setup() {
-        // tvOS 焦点视觉开关（官方默认 false）。封面必须在聚焦时才有放大/光照。
-        imageView.adjustsImageWhenAncestorFocused = true
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(imageView)
-
         contentView.clipsToBounds = false
         clipsToBounds = false
+        backgroundColor = .clear
+        contentView.backgroundColor = .clear
+
+        // 与时间流瓦片同一套焦点语言：整块缩放，圆角跟着一起变。
+        imageView.adjustsImageWhenAncestorFocused = false
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.layer.cornerRadius = 12
+        imageView.layer.cornerCurve = .continuous
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(imageView)
 
         titleLabel.font = .systemFont(ofSize: 24, weight: .medium)
         titleLabel.textColor = .label
@@ -81,11 +85,28 @@ final class CategoryCell: UICollectionViewCell {
         }
     }
 
+    // MARK: - 焦点
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext,
+                                 with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+
+        let focused = (context.nextFocusedView === self || context.nextFocusedView === contentView)
+        coordinator.addCoordinatedAnimations({
+            self.imageView.transform = focused
+                ? CGAffineTransform(scaleX: 1.06, y: 1.06)
+                : .identity
+        }, completion: nil)
+        layer.zPosition = focused ? 10 : 0
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         imageView.image = nil
+        imageView.transform = .identity
         titleLabel.text = nil
         subtitleLabel.text = nil
         currentURL = nil
+        layer.zPosition = 0
     }
 }

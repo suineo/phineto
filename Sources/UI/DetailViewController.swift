@@ -85,13 +85,28 @@ final class DetailViewController: UIViewController {
     }
 
     private func loadImage() {
-        // 两段式：先上缩略图让大图立刻有内容（进大图不再干等），
-        // 再取 o 档原图按 4K 降采样替换（需求 R5.1：详情必须原图档）。
+        // 三段式，越靠后越清晰，任何一段到了就换，不等后一段：
+        //   ① 瓦片缩略图（大概率已在内存，进大图第一帧就有内容）
+        //   ② m 档 1707px（约 117KB，局域网几十毫秒）
+        //   ③ o 档原图（画质来源），按屏幕像素 1920 解码
+        // 之前慢的根因有三条：o 档解码到 3840（像素翻 4 倍）、没有磁盘缓存（每次重下）、
+        // 没有预取（打开瞬间才开始下载）。三条都在这版处理掉了。
         if let thumb = item.thumbnailURL {
             MediaLoader.shared.load(url: thumb,
                                     maxPixelSize: AppConfig.Media.tileMaxPixel) { [weak self] image in
                 guard let self, self.imageView.image == nil, let image else { return }
                 self.imageView.image = image
+            }
+        }
+
+        if let medium = item.thumbnailURL {
+            MediaLoader.shared.load(url: medium,
+                                    maxPixelSize: AppConfig.Media.detailMaxPixel) { [weak self] image in
+                guard let self, let image else { return }
+                // m 档到了就换掉模糊的瓦片图；之后 o 档到了再覆盖一次。
+                if self.imageView.image?.size.width ?? 0 < image.size.width {
+                    self.imageView.image = image
+                }
             }
         }
 

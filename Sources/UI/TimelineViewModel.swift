@@ -31,10 +31,12 @@ final class TimelineViewModel {
     /// 已加载的媒体条数（跨日累加），调试读数用。
     var itemCount: Int { days.reduce(0) { $0 + $1.items.count } }
 
-    /// 年份条：最近 5 年，升序（HIG 分段控件最多 7 段）。
+    /// 年份条：最近 9 年，升序。
+    /// HIG 建议分段控件 ≤7 段，但 B 站 Apple TV 客户端实测放 9 段视觉仍成立，
+    /// 且 tvOS 的 UISegmentedControl 并未强制 7 段，故按 9 年给。
     var availableYears: [Int] {
         let current = Calendar.current.component(.year, from: Date())
-        return Array((current - 4)...current)
+        return Array((current - 8)...current)
     }
 
     // MARK: - 加载
